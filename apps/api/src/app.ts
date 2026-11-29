@@ -17,9 +17,19 @@ import { createCvDraftService } from './cvs/services/cv-draft.service.ts';
 import { createCvLibraryService } from './cvs/services/cv-library.service.ts';
 import { createJobPostingImporter } from './cvs/services/job-posting.service.ts';
 import { createHealthRouter } from './health/routes.ts';
+import { logger } from './utils/logger.ts';
 export function createApp(pool: Pool) {
   const app = express();
   const owner = 'local';
+  app.use((req, res, next) => {
+    const { method, path } = req;
+
+    res.once('finish', () => {
+      logger.info(`${method} ${path} ${res.statusCode}`);
+    });
+
+    next();
+  });
   app.use(express.json({ limit: '5mb' }));
   app.use(
     '/api/health',

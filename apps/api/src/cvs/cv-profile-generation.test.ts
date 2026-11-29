@@ -2,6 +2,8 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { logger } from '../utils/logger.ts';
+import { generateWithGemini } from './clients/gemini.client.ts';
 import { buildDocument } from './services/cv-generation.ts';
 import { parseProfileJson } from './entities/cv-profile.entity.ts';
 import { loadProfile } from './persistence/cv-profile.store.ts';
@@ -129,6 +131,56 @@ describe('profile and CV generation', () => {
     );
     expect(generate).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ['gemini-3.8-flash', { thinkingLevel: 'LOW' }],
+    ['gemini-3.1-flash-lite', undefined],
+  ])(
+    'configures claim verification for %s and logs both calls',
+    async (model, thinkingConfig) => {
+      vi.stubEnv('GEMINI_API_KEY', 'test-key');
+      vi.stubEnv('GEMINI_MODEL', model);
+      const info = vi.spyOn(logger, 'info').mockImplementation(() => {});
+      const reply = (result: unknown) =>
+        Response.json({
+          candidates: [
+            { content: { parts: [{ text: JSON.stringify(result) }] } },
+          ],
+        });
+      const fetchModel = vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(
+          reply({
+            headlineIndex: 0,
+            skillIds: [],
+            summary: [{ text: 'Led a team.', sourceIds: ['background'] }],
+            bullets: [],
+          }),
+        )
+        .mockResolvedValueOnce(reply({ supported: [false] }));
+      vi.stubGlobal('fetch', fetchModel);
+      try {
+        const result = await buildDocument(profile, job, generateWithGemini);
+        expect(result.summary).toEqual([]);
+        expect(fetchModel).toHaveBeenCalledTimes(2);
+        const [draftConfig, verificationConfig] = fetchModel.mock.calls.map(
+          ([, request]) => JSON.parse(String(request?.body)).generationConfig,
+        );
+        expect(draftConfig).not.toHaveProperty('thinkingConfig');
+        expect(verificationConfig.thinkingConfig).toEqual(thinkingConfig);
+        expect(info.mock.calls).toEqual(
+          ['draft', 'verification'].map((stage) => [
+            { stage, model, elapsedMs: expect.any(Number), succeeded: true },
+            'Gemini CV request finished',
+          ]),
+        );
+      } finally {
+        vi.unstubAllGlobals();
+        vi.unstubAllEnvs();
+        info.mockRestore();
+      }
+    },
+  );
 
   it('preserves historical titles and replaces unsupported rewrites with profile wording', async () => {
     const generate = vi
