@@ -3,6 +3,7 @@ import { logServerError } from '../../http/error-handler.ts';
 import { CvError, type CvErrorCode } from '../cv.errors.ts';
 
 const statusByCode: Record<CvErrorCode, number> = {
+  conflict: 409,
   'invalid-input': 400,
   'not-found': 404,
   'invalid-content': 422,

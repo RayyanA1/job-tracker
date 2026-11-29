@@ -258,6 +258,7 @@ export function CvLibraryPage({
           <label>
             Revision{' '}
             <select
+              aria-label="Revision"
               value={draft.id}
               onChange={(e) => {
                 setDraft(history.find((r) => r.id === e.target.value)!);
@@ -278,7 +279,16 @@ export function CvLibraryPage({
           >
             Save this version
           </button>
-          <CvRevisionReview draft={draft} />
+          <CvRevisionReview
+            key={draft.sessionId}
+            draft={draft}
+            history={history}
+            onHistory={(rows) => {
+              setHistory(rows);
+              setDraft(rows.at(-1)!);
+              setSaved(null);
+            }}
+          />
         </Card>
       )}
       {sessions.length > 0 && (

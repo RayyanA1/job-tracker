@@ -1,3 +1,4 @@
+import { createRevisionService } from './cvs/services/cv-revision.service.ts';
 import { createSessionRepository } from './cvs/persistence/cv-session.repository.ts';
 import express from 'express';
 import type { Pool } from 'pg';
@@ -42,6 +43,7 @@ export function createApp(pool: Pool) {
   app.use(
     '/api/cvs',
     createCvRouter({
+      revisions: createRevisionService(sessions, owner),
       sessions,
       versions,
       loadProfile: loadOwnerProfile,

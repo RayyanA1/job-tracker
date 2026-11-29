@@ -1,3 +1,5 @@
+import type { createRevisionService } from '../services/cv-revision.service.ts';
+import { feedbackSchema, associationSchema } from './cv.schemas.ts';
 import type { createSessionRepository } from '../persistence/cv-session.repository.ts';
 import express, { Router } from 'express';
 import { CvError } from '../cv.errors.ts';
@@ -18,6 +20,7 @@ import {
 } from './cv.schemas.ts';
 
 type Dependencies = {
+  revisions: ReturnType<typeof createRevisionService>;
   sessions: ReturnType<typeof createSessionRepository>;
   versions: Pick<CvVersionRepository, 'list'>;
   loadProfile: () => ReturnType<typeof loadProfile>;
@@ -28,6 +31,7 @@ type Dependencies = {
 };
 
 export function createCvRouter({
+  revisions,
   sessions,
   versions,
   loadProfile,
@@ -49,6 +53,25 @@ export function createCvRouter({
   });
   router.get('/sessions/:id', async (req, res) => {
     res.json(await sessions.load(validated(cvIdSchema, req.params.id)));
+  });
+  router.post('/sessions/:id/revisions', async (req, res) => {
+    res
+      .status(201)
+      .json(
+        await revisions.revise(
+          validated(cvIdSchema, req.params.id),
+          validated(feedbackSchema, req.body),
+        ),
+      );
+  });
+  router.post('/sessions/:id/facts/:factId/profile', async (req, res) => {
+    res.json(
+      await revisions.promote(
+        validated(cvIdSchema, req.params.id),
+        req.params.factId,
+        validated(associationSchema, req.body),
+      ),
+    );
   });
   router.get('/profile', async (_req, res) => {
     res.json(await loadProfile());

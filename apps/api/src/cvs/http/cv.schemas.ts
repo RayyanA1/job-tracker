@@ -24,3 +24,17 @@ export function validated<T>(schema: z.ZodType<T>, input: unknown) {
   }
   return result.data;
 }
+export const feedbackSchema = z
+  .object({
+    requestId: z.uuid(),
+    parentId: z.uuid(),
+    requirementId: z.string().nullable(),
+    text: z.string().trim().max(5000),
+    experience: z.string().trim().max(5000),
+  })
+  .refine((v) => !!(v.text || v.experience), 'Enter feedback or experience.');
+export const associationSchema = z.object({
+  kind: z.enum(['achievement', 'project']),
+  name: z.string().trim().min(1).max(200),
+  roleId: z.string().nullable(),
+});

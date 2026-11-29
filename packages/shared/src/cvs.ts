@@ -80,6 +80,7 @@ export type Assessment = {
   score: number | null;
 };
 export type ReviewedDraft = CvDraft & {
+  details?: RevisionDetails | null;
   sessionId: string;
   revision: number;
   assessment: Assessment;
@@ -88,4 +89,27 @@ export type SessionSummary = { id: string; title: string; company: string };
 export type SessionHistory = {
   posting: JobPosting;
   revisions: ReviewedDraft[];
+};
+export type RevisionFeedback = {
+  requestId: string;
+  parentId: string;
+  text: string;
+  experience: string;
+  requirementId: string | null;
+};
+export type SessionFact = {
+  id: string;
+  text: string;
+  roleId: string | null;
+  replaces: string[];
+};
+export type RevisionDetails = {
+  feedback: RevisionFeedback;
+  facts: SessionFact[];
+  unmet: string[];
+};
+export type ProfileAssociation = {
+  kind: 'achievement' | 'project';
+  name: string;
+  roleId: string | null;
 };
