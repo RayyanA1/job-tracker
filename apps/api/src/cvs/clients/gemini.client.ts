@@ -1,10 +1,12 @@
 import { z } from 'zod';
+import { logger } from '../../utils/logger.ts';
 import { CvError } from '../cv.errors.ts';
 
 export type Generate = <T>(
   instruction: string,
   input: unknown,
   schema: z.ZodType<T>,
+  stage?: 'draft' | 'verification',
 ) => Promise<T>;
 
 type GeminiOptions = {
@@ -18,7 +20,7 @@ export function createGeminiGenerator({
   maxOutputTokens,
   thinkingLevel,
 }: GeminiOptions = {}): Generate {
-  return async (instruction, input, schema) => {
+  return async (instruction, input, schema, stage) => {
     const key = process.env.GEMINI_API_KEY?.trim();
     if (!key)
       throw new CvError(
@@ -27,8 +29,14 @@ export function createGeminiGenerator({
       );
     const modelId =
       model || process.env.GEMINI_MODEL?.trim() || 'gemini-3.8-flash';
+    const requestThinkingLevel =
+      stage === 'verification' && modelId === 'gemini-3.8-flash'
+        ? 'LOW'
+        : thinkingLevel;
+    const startedAt = performance.now();
     const signal = AbortSignal.timeout(40_000);
     let upstreamStatus: number | undefined;
+    let succeeded = false;
     try {
       const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent`,
@@ -46,7 +54,9 @@ export function createGeminiGenerator({
             ],
             generationConfig: {
               maxOutputTokens,
-              thinkingConfig: thinkingLevel ? { thinkingLevel } : undefined,
+              thinkingConfig: requestThinkingLevel
+                ? { thinkingLevel: requestThinkingLevel }
+                : undefined,
               responseMimeType: 'application/json',
               responseJsonSchema: z.toJSONSchema(schema, {
                 override: ({ jsonSchema }) => {
@@ -80,7 +90,9 @@ export function createGeminiGenerator({
         ?.filter((part) => !part.thought)
         .map((part) => part.text ?? '')
         .join('');
-      return schema.parse(JSON.parse(answer || 'null'));
+      const result = schema.parse(JSON.parse(answer || 'null'));
+      succeeded = true;
+      return result;
     } catch (error) {
       if (error instanceof CvError) throw error;
       if (signal.aborted)
@@ -96,6 +108,17 @@ export function createGeminiGenerator({
           ? { kind: 'request-failed' }
           : { kind: 'invalid-response', upstreamStatus },
       );
+    } finally {
+      if (stage)
+        logger.info(
+          {
+            stage,
+            model: modelId,
+            elapsedMs: Math.round(performance.now() - startedAt),
+            succeeded,
+          },
+          'Gemini CV request finished',
+        );
     }
   };
 }
