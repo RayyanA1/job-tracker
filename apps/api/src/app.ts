@@ -4,10 +4,6 @@ import { fileURLToPath } from 'node:url';
 import { handleApiError } from './http/error-handler.ts';
 import { createApplicationsRouter } from './applications/http/application.routes.ts';
 import { createApplicationsRepository } from './applications/persistence/application.repository.ts';
-import {
-  createGeminiGenerator,
-  generateWithGemini,
-} from './cvs/clients/gemini.client.ts';
 import { createCvRouter } from './cvs/http/cv.routes.ts';
 import { createCvAttachmentRepository } from './cvs/persistence/cv-attachment.repository.ts';
 import { createCvPdfStore } from './cvs/persistence/cv-pdf.store.ts';
@@ -41,25 +37,14 @@ export function createApp(pool: Pool) {
   );
   const versions = createCvVersionRepository(pool, owner);
   const loadOwnerProfile = () => loadProfile(owner);
-  const defaultPostingModel = 'gemini-3.1-flash-lite';
-  const postingModel =
-    process.env.GEMINI_POSTING_MODEL?.trim() || defaultPostingModel;
   app.use(
     '/api/cvs',
     createCvRouter({
       versions,
       loadProfile: loadOwnerProfile,
-      importPosting: createJobPostingImporter({
-        generate: createGeminiGenerator({
-          model: postingModel,
-          maxOutputTokens: 12_288,
-          thinkingLevel:
-            postingModel === defaultPostingModel ? 'MINIMAL' : undefined,
-        }),
-      }),
+      importPosting: createJobPostingImporter(),
       createDraft: createCvDraftService({
         loadProfile: loadOwnerProfile,
-        generate: generateWithGemini,
         versions,
       }),
       library: createCvLibraryService(versions, createCvPdfStore(owner)),

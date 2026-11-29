@@ -1,9 +1,9 @@
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { logger } from '../utils/logger.ts';
-import { generateWithGemini } from './clients/gemini.client.ts';
+import * as gemini from './clients/gemini.client.ts';
 import { buildDocument } from './services/cv-generation.ts';
 import { parseProfileJson } from './entities/cv-profile.entity.ts';
 import { loadProfile } from './persistence/cv-profile.store.ts';
@@ -60,6 +60,10 @@ const job = {
 };
 
 describe('profile and CV generation', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('loads the blank JSON template without introducing any facts', async () => {
     const template = await readFile(
       new URL('../../../../cv-profile.template.json', import.meta.url),
@@ -120,26 +124,26 @@ describe('profile and CV generation', () => {
   });
 
   it('refuses a skill suggested by the job that has no profile source', async () => {
-    const generate = vi.fn().mockResolvedValue({
+    const request = vi.spyOn(gemini, 'requestGeminiJson').mockResolvedValue({
       headlineIndex: 0,
       skillIds: ['aws'],
       summary: [],
       bullets: [],
     });
-    await expect(buildDocument(profile, job, generate)).rejects.toThrow(
+    await expect(buildDocument(profile, job)).rejects.toThrow(
       'outside your profile',
     );
-    expect(generate).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledTimes(1);
   });
 
   it.each([
-    ['gemini-3.8-flash', { thinkingLevel: 'LOW' }],
-    ['gemini-3.1-flash-lite', undefined],
+    ['', 'gemini-3.8-flash', { thinkingLevel: 'LOW' }],
+    ['gemini-3.1-flash-lite', 'gemini-3.1-flash-lite', undefined],
   ])(
-    'configures claim verification for %s and logs both calls',
-    async (model, thinkingConfig) => {
+    'configures claim verification with GEMINI_MODEL=%j and logs both calls',
+    async (modelOverride, model, thinkingConfig) => {
       vi.stubEnv('GEMINI_API_KEY', 'test-key');
-      vi.stubEnv('GEMINI_MODEL', model);
+      vi.stubEnv('GEMINI_MODEL', modelOverride);
       const info = vi.spyOn(logger, 'info').mockImplementation(() => {});
       const reply = (result: unknown) =>
         Response.json({
@@ -160,7 +164,7 @@ describe('profile and CV generation', () => {
         .mockResolvedValueOnce(reply({ supported: [false] }));
       vi.stubGlobal('fetch', fetchModel);
       try {
-        const result = await buildDocument(profile, job, generateWithGemini);
+        const result = await buildDocument(profile, job);
         expect(result.summary).toEqual([]);
         expect(fetchModel).toHaveBeenCalledTimes(2);
         const [draftConfig, verificationConfig] = fetchModel.mock.calls.map(
@@ -183,8 +187,8 @@ describe('profile and CV generation', () => {
   );
 
   it('preserves historical titles and replaces unsupported rewrites with profile wording', async () => {
-    const generate = vi
-      .fn()
+    const request = vi
+      .spyOn(gemini, 'requestGeminiJson')
       .mockResolvedValueOnce({
         headlineIndex: 1,
         skillIds: ['typescript'],
@@ -195,7 +199,7 @@ describe('profile and CV generation', () => {
         ],
       })
       .mockResolvedValueOnce({ supported: [false, true, false] });
-    const result = await buildDocument(profile, job, generate);
+    const result = await buildDocument(profile, job);
     expect(result.headline).toBe('Backend Engineer');
     expect(result.summary).toEqual([]);
     expect(result.skills).toEqual(['TypeScript']);
@@ -210,7 +214,7 @@ describe('profile and CV generation', () => {
         { project: 'Example Tool', claim: { text: 'Built a reporting tool.' } },
       ],
     });
-    expect(JSON.stringify(generate.mock.calls)).not.toContain(
+    expect(JSON.stringify(request.mock.calls)).not.toContain(
       'private@example.com',
     );
     expect((await renderCv(result)).pages).toBe(1);
