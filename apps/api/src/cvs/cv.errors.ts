@@ -6,10 +6,15 @@ export type CvErrorCode =
   | 'provider-failed'
   | 'provider-unavailable';
 
+type ProviderFailure =
+  | { kind: 'http-error' | 'invalid-response'; upstreamStatus: number }
+  | { kind: 'timeout' | 'request-failed' };
+
 export class CvError extends Error {
   constructor(
     public readonly code: CvErrorCode,
     message: string,
+    public readonly providerFailure?: ProviderFailure,
   ) {
     super(message);
   }

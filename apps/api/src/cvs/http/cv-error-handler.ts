@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler } from 'express';
+import { logServerError } from '../../http/error-handler.ts';
 import { CvError, type CvErrorCode } from '../cv.errors.ts';
 
 const statusByCode: Record<CvErrorCode, number> = {
@@ -10,9 +11,11 @@ const statusByCode: Record<CvErrorCode, number> = {
   'provider-unavailable': 503,
 };
 
-export const handleCvError: ErrorRequestHandler = (error, _req, res, next) => {
+export const handleCvError: ErrorRequestHandler = (error, req, res, next) => {
   if (error instanceof CvError) {
-    res.status(statusByCode[error.code]).json({ error: error.message });
+    const status = statusByCode[error.code];
+    logServerError(req, status, error);
+    res.status(status).json({ error: error.message });
   } else if (error.status === 413) {
     res.status(413).json({ error: 'Choose a PDF under 10 MB.' });
   } else {

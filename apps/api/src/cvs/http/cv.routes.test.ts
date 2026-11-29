@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { CvDocument } from '@tracker/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { json, startApi } from '../../app.test-helpers.ts';
+import { logger } from '../../utils/logger.ts';
 
 describe('composed CV routes', () => {
   const applicationId = '5c060de1-f664-43d1-bad1-eec385674425';
@@ -16,6 +17,82 @@ describe('composed CV routes', () => {
     url: '',
   };
   const created_at = new Date('2026-01-01T00:00:00Z');
+
+  it.each([
+    {
+      upstreamStatus: 403,
+      kind: 'http-error',
+      message:
+        'Gemini returned an error (403). Check your key and model settings.',
+    },
+    {
+      upstreamStatus: 200,
+      kind: 'invalid-response',
+      message: 'Gemini could not return a valid response. Try again.',
+    },
+  ])(
+    'logs a draft 502 with the Gemini failure kind $kind',
+    async ({ upstreamStatus, kind, message }) => {
+      const directory = await mkdtemp(join(tmpdir(), 'cv-draft-error-'));
+      vi.stubEnv('CV_PROFILE_DIR', directory);
+      vi.stubEnv('GEMINI_API_KEY', 'test-api-key');
+      const fetch = globalThis.fetch;
+      const providerResponse = new Response('private upstream response', {
+        status: upstreamStatus,
+      });
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation((input, options) =>
+          String(input).startsWith('https://generativelanguage.googleapis.com/')
+            ? Promise.resolve(providerResponse)
+            : fetch(input, options),
+        );
+      const errorLog = vi.spyOn(logger, 'error').mockImplementation(() => {});
+      try {
+        const profileDirectory = join(directory, 'local');
+        await mkdir(profileDirectory, { recursive: true });
+        await writeFile(
+          join(profileDirectory, 'profile.json'),
+          JSON.stringify({
+            name: 'Private Candidate',
+            headlines: ['Engineer'],
+          }),
+        );
+        const request = await startApi(vi.fn());
+        const response = await request(
+          '/cvs/drafts?token=private-query-value',
+          json('POST', {
+            ...metadata,
+            description: 'Private job description',
+          }),
+        );
+
+        expect(response.status).toBe(502);
+        expect(await response.json()).toEqual({ error: message });
+        expect(errorLog).toHaveBeenCalledExactlyOnceWith(
+          {
+            method: 'POST',
+            path: '/api/cvs/drafts',
+            status: 502,
+            err: expect.objectContaining({
+              code: 'provider-failed',
+              message,
+              providerFailure: { kind, upstreamStatus },
+            }),
+          },
+          'API request failed',
+        );
+        expect(JSON.stringify(errorLog.mock.calls)).not.toMatch(
+          /test-api-key|Private Candidate|Private job description|private upstream response/,
+        );
+      } finally {
+        errorLog.mockRestore();
+        fetchSpy.mockRestore();
+        vi.unstubAllEnvs();
+        await rm(directory, { recursive: true, force: true });
+      }
+    },
+  );
 
   it('writes a draft before marking it saved and can save it again', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'cv-save-'));

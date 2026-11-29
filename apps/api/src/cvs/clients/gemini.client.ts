@@ -28,6 +28,7 @@ export function createGeminiGenerator({
     const modelId =
       model || process.env.GEMINI_MODEL?.trim() || 'gemini-3.8-flash';
     const signal = AbortSignal.timeout(40_000);
+    let upstreamStatus: number | undefined;
     try {
       const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent`,
@@ -58,6 +59,7 @@ export function createGeminiGenerator({
           }),
         },
       );
+      upstreamStatus = response.status;
       if (response.status === 429)
         throw new CvError(
           'provider-rate-limited',
@@ -67,6 +69,7 @@ export function createGeminiGenerator({
         throw new CvError(
           'provider-failed',
           `Gemini returned an error (${response.status}). Check your key and model settings.`,
+          { kind: 'http-error', upstreamStatus },
         );
       const payload = (await response.json()) as {
         candidates?: {
@@ -84,10 +87,14 @@ export function createGeminiGenerator({
         throw new CvError(
           'provider-failed',
           'Gemini took too long to respond. Try again.',
+          { kind: 'timeout' },
         );
       throw new CvError(
         'provider-failed',
         'Gemini could not return a valid response. Try again.',
+        upstreamStatus === undefined
+          ? { kind: 'request-failed' }
+          : { kind: 'invalid-response', upstreamStatus },
       );
     }
   };
