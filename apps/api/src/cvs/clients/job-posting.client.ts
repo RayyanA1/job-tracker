@@ -91,6 +91,7 @@ function fetchPage(
       },
     );
     req.on('error', reject);
+    req.end();
   });
 }
 
