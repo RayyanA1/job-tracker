@@ -70,7 +70,7 @@ export function createCvVersionRepository(pool: Pool, owner: string) {
       id: string,
       useVersion: (
         stored: StoredVersion | null,
-        markSaved: (document: CvDocument) => Promise<void>,
+        markSaved: () => Promise<void>,
       ) => Promise<T>,
     ) {
       const connection = await pool.connect();
@@ -82,10 +82,10 @@ export function createCvVersionRepository(pool: Pool, owner: string) {
         );
         const result = await useVersion(
           toStoredVersion(rows[0]),
-          async (document) => {
+          async () => {
             await connection.query(
-              'UPDATE cv_versions SET saved=true,document=$3 WHERE id=$1 AND owner_id=$2',
-              [id, owner, document],
+              'UPDATE cv_versions SET saved=true WHERE id=$1 AND owner_id=$2',
+              [id, owner],
             );
           },
         );
