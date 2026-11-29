@@ -16,6 +16,15 @@ export async function initializeDatabase(pool: Pool) {
       created_at timestamptz NOT NULL DEFAULT now(),
       UNIQUE (id, owner_id)
     );
+    CREATE TABLE IF NOT EXISTS cv_sessions (
+      id uuid PRIMARY KEY, owner_id text NOT NULL, posting jsonb NOT NULL,
+      profile jsonb NOT NULL, requirements jsonb NOT NULL, rubric integer NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(owner_id,id)
+    );
+    ALTER TABLE cv_versions ADD COLUMN IF NOT EXISTS session_id uuid REFERENCES cv_sessions(id),
+      ADD COLUMN IF NOT EXISTS revision integer, ADD COLUMN IF NOT EXISTS parent_id uuid REFERENCES cv_versions(id),
+      ADD COLUMN IF NOT EXISTS trimmed boolean, ADD COLUMN IF NOT EXISTS assessment jsonb;
+    CREATE UNIQUE INDEX IF NOT EXISTS cv_session_revisions ON cv_versions(owner_id,session_id,revision);
     CREATE TABLE IF NOT EXISTS application_cv_links (
       application_id uuid NOT NULL,
       owner_id text NOT NULL,

@@ -1,3 +1,4 @@
+import { createSessionRepository } from './cvs/persistence/cv-session.repository.ts';
 import express from 'express';
 import type { Pool } from 'pg';
 import { fileURLToPath } from 'node:url';
@@ -35,17 +36,19 @@ export function createApp(pool: Pool) {
     '/api/applications',
     createApplicationsRouter(createApplicationsRepository(pool, owner)),
   );
+  const sessions = createSessionRepository(pool, owner);
   const versions = createCvVersionRepository(pool, owner);
   const loadOwnerProfile = () => loadProfile(owner);
   app.use(
     '/api/cvs',
     createCvRouter({
+      sessions,
       versions,
       loadProfile: loadOwnerProfile,
       importPosting: createJobPostingImporter(),
       createDraft: createCvDraftService({
         loadProfile: loadOwnerProfile,
-        versions,
+        sessions,
       }),
       library: createCvLibraryService(versions, createCvPdfStore(owner)),
       attachments: createCvAttachmentRepository(pool, owner),

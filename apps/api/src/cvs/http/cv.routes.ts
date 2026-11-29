@@ -1,3 +1,4 @@
+import type { createSessionRepository } from '../persistence/cv-session.repository.ts';
 import express, { Router } from 'express';
 import { CvError } from '../cv.errors.ts';
 import type { createCvAttachmentRepository } from '../persistence/cv-attachment.repository.ts';
@@ -17,6 +18,7 @@ import {
 } from './cv.schemas.ts';
 
 type Dependencies = {
+  sessions: ReturnType<typeof createSessionRepository>;
   versions: Pick<CvVersionRepository, 'list'>;
   loadProfile: () => ReturnType<typeof loadProfile>;
   importPosting: ReturnType<typeof createJobPostingImporter>;
@@ -26,6 +28,7 @@ type Dependencies = {
 };
 
 export function createCvRouter({
+  sessions,
   versions,
   loadProfile,
   importPosting,
@@ -40,6 +43,12 @@ export function createCvRouter({
   });
   router.get('/', async (_req, res) => {
     res.json(await versions.list());
+  });
+  router.get('/sessions', async (_req, res) => {
+    res.json(await sessions.list());
+  });
+  router.get('/sessions/:id', async (req, res) => {
+    res.json(await sessions.load(validated(cvIdSchema, req.params.id)));
   });
   router.get('/profile', async (_req, res) => {
     res.json(await loadProfile());

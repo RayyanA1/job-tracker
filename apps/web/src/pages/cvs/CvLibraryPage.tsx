@@ -1,5 +1,11 @@
+import { CvRevisionReview } from './CvRevisionReview';
 import { useEffect, useState, type FormEvent } from 'react';
-import type { CvClaim, CvDraft, CvVersion, JobPosting } from '@tracker/shared';
+import type {
+  SessionSummary,
+  ReviewedDraft,
+  CvVersion,
+  JobPosting,
+} from '@tracker/shared';
 import { cvApi } from '../../api/cvs';
 import { Card } from '../../components/Card/Card';
 import { Field } from '../../components/Field/Field';
@@ -8,20 +14,6 @@ import { CvProfileView } from './CvProfileView';
 import './CvLibraryPage.css';
 
 const blankJob = { url: '', company: '', title: '', description: '' };
-
-function Claim({ claim }: { claim: CvClaim }) {
-  return (
-    <div className="cv-claim">
-      <p>{claim.text}</p>
-      <details>
-        <summary>Profile sources</summary>
-        {claim.sources.map((source) => (
-          <p key={source.id}>{source.text}</p>
-        ))}
-      </details>
-    </div>
-  );
-}
 
 export function CvLibraryPage({
   application,
@@ -33,7 +25,9 @@ export function CvLibraryPage({
   const [showProfile, setShowProfile] = useState(false);
   const [job, setJob] = useState(application?.job ?? blankJob);
   const [versions, setVersions] = useState<CvVersion[]>([]);
-  const [draft, setDraft] = useState<CvDraft | null>(null);
+  const [draft, setDraft] = useState<ReviewedDraft | null>(null);
+  const [sessions, setSessions] = useState<SessionSummary[]>([]);
+  const [history, setHistory] = useState<ReviewedDraft[]>([]);
   const [saved, setSaved] = useState<CvVersion | null>(null);
   const [attachedId, setAttachedId] = useState<string | null>(null);
   const [creating, setCreating] = useState(!!application);
@@ -44,6 +38,14 @@ export function CvLibraryPage({
 
   useEffect(() => {
     let active = true;
+    cvApi
+      .sessions()
+      .then((rows) => {
+        if (active) setSessions(rows);
+      })
+      .catch((e) => {
+        if (active) setError(e.message);
+      });
     cvApi
       .list()
       .then((list) => {
@@ -96,7 +98,14 @@ export function CvLibraryPage({
   function generate(event: FormEvent) {
     event.preventDefault();
     void perform('Generating draft…', async () => {
-      setDraft(await cvApi.draft(job));
+      const created = await cvApi.draft(job);
+      setDraft(created);
+      setHistory([created]);
+      setCreating(false);
+      setSessions((rows) => [
+        { id: created.sessionId, title: job.title, company: job.company },
+        ...rows,
+      ]);
       setSaved(null);
       setNotice('Draft ready. Review the wording and its profile sources.');
     });
@@ -139,6 +148,8 @@ export function CvLibraryPage({
           className="primary"
           onClick={() => {
             setShowProfile(false);
+            setDraft(null);
+            setSaved(null);
             setCreating(true);
           }}
           disabled={creating && !showProfile}
@@ -241,46 +252,57 @@ export function CvLibraryPage({
       )}
       {draft && (
         <Card className="cv-stack">
-          <h2>Review CV draft</h2>
-          <div className="cv-stack">
-            <div className="cv-actions">
-              <a href={cvApi.pdf(draft.id)} target="_blank" rel="noreferrer">
-                Open PDF preview
-              </a>
-              {!saved && (
-                <button className="primary" disabled={!!busy} onClick={save}>
-                  Save reviewed CV
-                </button>
-              )}
-            </div>
-            {draft.trimmed && (
-              <p role="status">The draft was shortened to fit one A4 page.</p>
-            )}
-            <p>
-              <strong>{draft.document.headline}</strong>
-            </p>
-            {draft.document.summary.map((claim, index) => (
-              <Claim key={index} claim={claim} />
-            ))}
-            {draft.document.experience
-              .filter((role) => role.bullets.length > 0)
-              .map((role, index) => (
-                <section key={index} className="cv-stack">
-                  <h3>
-                    {role.employer} · {role.title}
-                  </h3>
-                  {role.bullets.map(({ claim }) => (
-                    <Claim key={claim.sources[0]?.id} claim={claim} />
-                  ))}
-                </section>
+          <h2>
+            {job.title} · {job.company}
+          </h2>
+          <label>
+            Revision{' '}
+            <select
+              value={draft.id}
+              onChange={(e) => {
+                setDraft(history.find((r) => r.id === e.target.value)!);
+                setSaved(null);
+              }}
+            >
+              {history.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.revision}
+                </option>
               ))}
-            {draft.document.projects.map(({ claim, project }) => (
-              <section key={claim.sources[0]?.id} className="cv-stack">
-                <h3>{project}</h3>
-                <Claim claim={claim} />
-              </section>
-            ))}
-          </div>
+            </select>
+          </label>
+          <button
+            className="primary"
+            disabled={!!busy || saved?.id === draft.id}
+            onClick={save}
+          >
+            Save this version
+          </button>
+          <CvRevisionReview draft={draft} />
+        </Card>
+      )}
+      {sessions.length > 0 && (
+        <Card className="cv-stack">
+          <h2>Tailoring sessions</h2>
+          {sessions.map((s) => (
+            <button
+              className="secondary"
+              disabled={!!busy}
+              key={s.id}
+              onClick={() =>
+                void perform('Opening session…', async () => {
+                  const data = await cvApi.session(s.id);
+                  setHistory(data.revisions);
+                  setDraft(data.revisions.at(-1)!);
+                  setJob(data.posting);
+                  setCreating(false);
+                  setSaved(null);
+                })
+              }
+            >
+              {s.title} · {s.company}
+            </button>
+          ))}
         </Card>
       )}
       <Card className="cv-stack">
