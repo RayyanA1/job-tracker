@@ -94,6 +94,7 @@ export function createJobPostingImporter({
         throw new CvError(
           error.code,
           `${error.message} You can paste the job description to continue.`,
+          error.providerFailure,
         );
       throw new CvError(
         'provider-failed',

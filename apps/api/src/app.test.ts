@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { json, startApi } from './app.test-helpers.ts';
+import { logger } from './utils/logger.ts';
 
 const id = '5c060de1-f664-43d1-bad1-eec385674425';
 
@@ -11,6 +12,24 @@ describe('composed API routes', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: true });
     expect(query).toHaveBeenCalledWith('SELECT 1');
+  });
+  it('logs an unexpected API error once with request context', async () => {
+    const error = new Error('Database unavailable');
+    const errorLog = vi.spyOn(logger, 'error').mockImplementation(() => {});
+    try {
+      const request = await startApi(vi.fn().mockRejectedValue(error));
+      const response = await request('/applications');
+      expect(response.status).toBe(500);
+      expect(await response.json()).toEqual({
+        error: 'Unable to save or load data. Please try again.',
+      });
+      expect(errorLog).toHaveBeenCalledExactlyOnceWith(
+        { method: 'GET', path: '/api/applications', status: 500, err: error },
+        'API request failed',
+      );
+    } finally {
+      errorLog.mockRestore();
+    }
   });
   it('creates with defaults and returns application metadata', async () => {
     const query = vi.fn().mockImplementation(async (_sql, values) => ({

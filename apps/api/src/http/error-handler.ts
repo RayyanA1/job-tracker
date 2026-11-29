@@ -1,14 +1,28 @@
-import type { ErrorRequestHandler } from 'express';
+import type { ErrorRequestHandler, Request } from 'express';
 import { logger } from '../utils/logger.ts';
+
+export function logServerError(req: Request, status: number, error: Error) {
+  if (status < 500) return;
+  logger.error(
+    {
+      method: req.method,
+      path: req.originalUrl.split('?')[0],
+      status,
+      err: error,
+    },
+    'API request failed',
+  );
+}
 
 export const handleApiError: ErrorRequestHandler = (
   error: Error & { status?: number },
-  _req,
+  req,
   res,
   _next,
 ) => {
-  logger.error(error);
-  res.status(error.status ?? 500).json({
+  const status = error.status ?? 500;
+  logServerError(req, status, error);
+  res.status(status).json({
     error:
       error.status === 400
         ? 'Invalid JSON'
