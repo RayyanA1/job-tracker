@@ -1,5 +1,7 @@
 import type {
-  CvDraft,
+  ReviewedDraft,
+  SessionHistory,
+  SessionSummary,
   CvProfile,
   CvVersion,
   JobPosting,
@@ -7,10 +9,12 @@ import type {
 import { api } from './client';
 
 export const cvApi = {
+  sessions: () => api<SessionSummary[]>('/cvs/sessions'),
+  session: (id: string) => api<SessionHistory>('/cvs/sessions/' + id),
   profile: () => api<CvProfile>('/cvs/profile'),
   list: () => api<CvVersion[]>('/cvs'),
   posting: (url: string) => api<JobPosting>('/cvs/posting', 'POST', { url }),
-  draft: (job: JobPosting) => api<CvDraft>('/cvs/drafts', 'POST', job),
+  draft: (job: JobPosting) => api<ReviewedDraft>('/cvs/drafts', 'POST', job),
   save: (id: string) => api<CvVersion>(`/cvs/drafts/${id}/save`, 'POST'),
   getAttachment: (id: string) =>
     api<CvVersion | null>(`/cvs/applications/${id}`),

@@ -1,29 +1,32 @@
 import type { CvProfile, JobPosting } from '@tracker/shared';
-import type { CvVersionRepository } from '../persistence/cv-version.repository.ts';
+import { randomUUID } from 'node:crypto';
+import type { createSessionRepository } from '../persistence/cv-session.repository.ts';
+import { extractRequirements, assess } from '../entities/cv-assessment.ts';
 import { fitCv } from '../rendering/cv-pdf-fit.ts';
-import { cvFilename } from './cv-filename.ts';
+
 import { buildDocument } from './cv-generation.ts';
 
 type Dependencies = {
   loadProfile: () => Promise<CvProfile>;
-  versions: Pick<CvVersionRepository, 'insert'>;
+  sessions: ReturnType<typeof createSessionRepository>;
 };
 
-export function createCvDraftService({ loadProfile, versions }: Dependencies) {
+export function createCvDraftService({ loadProfile, sessions }: Dependencies) {
   return async function createDraft(job: JobPosting) {
     const profile = await loadProfile();
     const document = await buildDocument(profile, job);
     const fitted = await fitCv(document);
-    const { id } = await versions.insert(
-      {
-        kind: 'generated',
-        name: cvFilename(job.title, job.company),
-        title: job.title,
-        company: job.company,
-        url: job.url,
-      },
-      fitted.document,
-    );
-    return { id, document: fitted.document, trimmed: fitted.trimmed };
+    const requirements = await extractRequirements(job.description);
+    const assessment = await assess(requirements, fitted.document, profile);
+    const draft = {
+      id: randomUUID(),
+      sessionId: randomUUID(),
+      revision: 1,
+      document: fitted.document,
+      trimmed: fitted.trimmed,
+      assessment,
+    };
+    await sessions.create(job, profile, requirements, draft);
+    return draft;
   };
 }

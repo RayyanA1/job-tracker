@@ -61,3 +61,31 @@ export type CvDraft = {
   document: CvDocument;
   trimmed: boolean;
 };
+
+export type Requirement = {
+  id: string;
+  quote: string;
+  category: 'mandatory' | 'core' | 'preferred';
+};
+export type Passage = CvClaim & { id: string };
+export type Coverage = Requirement & {
+  status: 'demonstrated' | 'partial' | 'missing';
+  passageIds: string[];
+  explanation: string;
+  omittedSources: CvClaim['sources'];
+};
+export type Assessment = {
+  requirements: Coverage[];
+  passages: Passage[];
+  score: number | null;
+};
+export type ReviewedDraft = CvDraft & {
+  sessionId: string;
+  revision: number;
+  assessment: Assessment;
+};
+export type SessionSummary = { id: string; title: string; company: string };
+export type SessionHistory = {
+  posting: JobPosting;
+  revisions: ReviewedDraft[];
+};
