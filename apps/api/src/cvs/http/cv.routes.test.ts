@@ -49,16 +49,21 @@ describe('composed CV routes', () => {
         );
       const errorLog = vi.spyOn(logger, 'error').mockImplementation(() => {});
       try {
-        const profileDirectory = join(directory, 'local');
-        await mkdir(profileDirectory, { recursive: true });
-        await writeFile(
-          join(profileDirectory, 'profile.json'),
-          JSON.stringify({
-            name: 'Private Candidate',
-            headlines: ['Engineer'],
-          }),
+        const request = await startApi(
+          vi
+            .fn()
+            .mockResolvedValue({
+              rows: [
+                {
+                  document: {
+                    name: 'Private Candidate',
+                    headlines: ['Engineer'],
+                    entries: [],
+                  },
+                },
+              ],
+            }),
         );
-        const request = await startApi(vi.fn());
         const response = await request(
           '/cvs/drafts?token=private-query-value',
           json('POST', {

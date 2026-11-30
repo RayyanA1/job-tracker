@@ -1,6 +1,9 @@
 import type { Pool } from 'pg';
 
 export async function initializeDatabase(pool: Pool) {
+  await pool.query(`CREATE TABLE IF NOT EXISTS cv_profiles (
+    owner_id text PRIMARY KEY, document jsonb NOT NULL
+  )`);
   await pool.query(
     `CREATE TABLE IF NOT EXISTS applications (id uuid PRIMARY KEY, data jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())`,
   );

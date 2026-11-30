@@ -1,101 +1,73 @@
-import { rename, rmdir } from 'node:fs/promises';
-import { setTimeout as delay } from 'node:timers/promises';
-import type { CvProfileEntry } from '@tracker/shared';
-import { CvError } from '../cv.errors.ts';
-import { randomUUID } from 'node:crypto';
-import { link, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import type { Pool } from 'pg';
+import type { CvProfile, CvProfileEntry } from '@tracker/shared';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { CvError } from '../cv.errors.ts';
 import { parseProfileJson } from '../entities/cv-profile.entity.ts';
 import { profileDirectory } from './cv-storage-paths.ts';
 
-const template = new URL(
-  '../../../../../cv-profile.template.json',
-  import.meta.url,
-);
+export async function loadProfile(
+  pool: Pool,
+  owner: string,
+): Promise<CvProfile> {
+  const select = 'SELECT document FROM cv_profiles WHERE owner_id=$1';
+  const existing = await pool.query<{ document: CvProfile }>(select, [owner]);
+  if (existing.rows[0]) return existing.rows[0].document;
 
-async function readOptional(path: string) {
+  let json: string;
   try {
-    return await readFile(path, 'utf8');
+    json = await readFile(
+      join(profileDirectory(owner), 'profile.json'),
+      'utf8',
+    );
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-    return undefined;
+    json = await readFile(
+      new URL('../../../../../cv-profile.template.json', import.meta.url),
+      'utf8',
+    );
   }
+  const profile = parseProfileJson(json);
+  await pool.query(
+    'INSERT INTO cv_profiles(owner_id, document) VALUES ($1,$2) ON CONFLICT DO NOTHING',
+    [owner, profile],
+  );
+  return (await pool.query<{ document: CvProfile }>(select, [owner])).rows[0]!
+    .document;
 }
 
-export async function loadProfile(owner: string) {
-  const directory = profileDirectory(owner);
-  const path = join(directory, 'profile.json');
-  const existing = await readOptional(path);
-  if (existing !== undefined) return parseProfileJson(existing);
-
-  const profile = parseProfileJson(await readFile(template, 'utf8'));
-
-  await mkdir(directory, { recursive: true, mode: 0o700 });
-  const pending = join(directory, `.profile-${randomUUID()}.json`);
-  await writeFile(pending, JSON.stringify(profile, null, 2) + '\n', {
-    flag: 'wx',
-    mode: 0o600,
-  });
+export async function saveProfileEntry(
+  pool: Pool,
+  owner: string,
+  entry: CvProfileEntry,
+) {
+  await loadProfile(pool, owner);
+  const client = await pool.connect();
   try {
-    // Publish the complete file only if another request hasn't created it.
-    await link(pending, path);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-    return parseProfileJson(await readFile(path, 'utf8'));
-  } finally {
-    await rm(pending, { force: true });
-  }
-  return profile;
-}
-
-export async function saveProfileEntry(owner: string, entry: CvProfileEntry) {
-  await loadProfile(owner);
-  const directory = profileDirectory(owner);
-  const path = join(directory, 'profile.json');
-  const lock = join(directory, '.profile-write-lock');
-  let acquired = false;
-  for (let attempt = 0; attempt < 100; attempt++) {
-    try {
-      await mkdir(lock, { mode: 0o700 });
-      acquired = true;
-      break;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-      await delay(25);
-    }
-  }
-  if (!acquired)
-    throw new CvError('conflict', 'Profile is busy. Retry the save.');
-  const temporary = join(directory, '.profile-' + randomUUID() + '.json');
-  try {
-    const original = await readFile(path, 'utf8');
-    const profile = parseProfileJson(original);
-    const existing = profile.entries.find((e) => e.id === entry.id);
-    if (existing) {
-      if (existing.fields.Contribution !== entry.fields.Contribution)
-        throw new CvError('conflict', 'The saved profile entry has changed.');
-      return existing;
-    }
-    const json =
-      JSON.stringify(
-        { ...profile, entries: [...profile.entries, entry] },
-        null,
-        2,
-      ) + '\n';
-    parseProfileJson(json);
-    await writeFile(temporary, json, { flag: 'wx', mode: 0o600 });
-    if ((await readFile(path, 'utf8')) !== original)
-      throw new CvError(
-        'conflict',
-        'The profile changed during saving. Retry with the latest profile.',
+    await client.query('BEGIN');
+    const result = await client.query<{ document: CvProfile }>(
+      'SELECT document FROM cv_profiles WHERE owner_id=$1 FOR UPDATE',
+      [owner],
+    );
+    const profile = result.rows[0]!.document;
+    const existing = profile.entries.find((item) => item.id === entry.id);
+    if (existing && existing.fields.Contribution !== entry.fields.Contribution)
+      throw new CvError('conflict', 'The saved profile entry has changed.');
+    if (!existing) {
+      const updated = parseProfileJson(
+        JSON.stringify({ ...profile, entries: [...profile.entries, entry] }),
       );
-    await rename(temporary, path);
-    return entry;
-  } finally {
-    try {
-      await rm(temporary, { force: true });
-    } finally {
-      await rmdir(lock);
+      await client.query(
+        'UPDATE cv_profiles SET document=$2 WHERE owner_id=$1',
+        [owner, updated],
+      );
     }
+    await client.query('COMMIT');
+    return existing ?? entry;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
   }
 }

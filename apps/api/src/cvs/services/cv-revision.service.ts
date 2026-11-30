@@ -12,7 +12,6 @@ import { assess, rubricVersion } from '../entities/cv-assessment.ts';
 import { CvError } from '../cv.errors.ts';
 import { buildDocument } from './cv-generation.ts';
 import { fitCv } from '../rendering/cv-pdf-fit.ts';
-import { saveProfileEntry } from '../persistence/cv-profile.store.ts';
 type Sessions = ReturnType<typeof createSessionRepository>;
 function entry(
   f: SessionFact,
@@ -28,7 +27,10 @@ function entry(
     evidence: [],
   };
 }
-export function createRevisionService(sessions: Sessions, owner: string) {
+export function createRevisionService(
+  sessions: Sessions,
+  saveProfileEntry: (entry: CvProfileEntry) => Promise<CvProfileEntry>,
+) {
   return {
     async revise(id: string, feedback: RevisionFeedback) {
       const history = await sessions.load(id);
@@ -154,7 +156,7 @@ export function createRevisionService(sessions: Sessions, owner: string) {
         .flatMap((r) => r.details?.facts ?? [])
         .find((f) => f.id === factId);
       if (!fact) throw new CvError('not-found', 'Experience fact not found.');
-      return saveProfileEntry(owner, entry(fact, association));
+      return saveProfileEntry(entry(fact, association));
     },
   };
 }
