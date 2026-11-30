@@ -16,6 +16,7 @@ import { createCvLibraryService } from './cvs/services/cv-library.service.ts';
 import { createJobPostingImporter } from './cvs/services/job-posting.service.ts';
 import { createHealthRouter } from './health/routes.ts';
 import { logger } from './utils/logger.ts';
+
 export function createApp(pool: Pool) {
   const app = express();
   const owner = 'local';
