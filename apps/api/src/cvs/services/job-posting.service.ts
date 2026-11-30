@@ -37,7 +37,9 @@ export function createJobPostingImporter({
 } = {}) {
   const model = process.env.GEMINI_POSTING_MODEL?.trim() || defaultPostingModel;
 
-  return async (url: string): Promise<JobPosting> => {
+  // `pageHtml` comes from the user's own browser (the "copy page" bookmarklet)
+  // for sites that block server-side fetches; it skips the network fetch.
+  return async (url: string, pageHtml?: string): Promise<JobPosting> => {
     const hostname = URL.parse(url)?.hostname;
     const startedAt = performance.now();
     const warn = (
@@ -59,7 +61,7 @@ export function createJobPostingImporter({
 
     let html: string;
     try {
-      html = await fetchPosting(url);
+      html = pageHtml ?? (await fetchPosting(url));
     } catch (error) {
       if (error instanceof CvError) {
         warn('fetch', error.code);
