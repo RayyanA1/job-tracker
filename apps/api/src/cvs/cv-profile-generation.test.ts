@@ -1,12 +1,9 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { readFile } from 'node:fs/promises';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { logger } from '../utils/logger.ts';
 import * as gemini from './clients/gemini.client.ts';
 import { buildDocument } from './services/cv-generation.ts';
 import { parseProfileJson } from './entities/cv-profile.entity.ts';
-import { loadProfile } from './persistence/cv-profile.store.ts';
 import { renderCv } from './rendering/cv-pdf.renderer.ts';
 
 const profile = parseProfileJson(
@@ -74,35 +71,6 @@ describe('profile and CV generation', () => {
       headlines: [],
       entries: [],
     });
-  });
-
-  it('initializes and loads the JSON profile for each owner', async () => {
-    const directory = await mkdtemp(join(tmpdir(), 'cv-profile-'));
-    vi.stubEnv('CV_PROFILE_DIR', directory);
-    try {
-      const jsonPath = join(directory, 'first', 'profile.json');
-      const [first, concurrent] = await Promise.all([
-        loadProfile('first'),
-        loadProfile('first'),
-      ]);
-      expect(first).toMatchObject({ name: '', headlines: [], entries: [] });
-      expect(concurrent).toEqual(first);
-      expect(JSON.parse(await readFile(jsonPath, 'utf8'))).toEqual(first);
-      await writeFile(
-        jsonPath,
-        JSON.stringify({ ...profile, name: 'Edited Name' }),
-      );
-      expect(await loadProfile('first')).toMatchObject({ name: 'Edited Name' });
-      expect(await loadProfile('second')).toMatchObject({
-        name: '',
-        entries: [],
-      });
-      await writeFile(jsonPath, '{');
-      await expect(loadProfile('first')).rejects.toThrow('invalid JSON');
-    } finally {
-      vi.unstubAllEnvs();
-      await rm(directory, { recursive: true, force: true });
-    }
   });
 
   it('rejects invalid skill references in JSON', () => {

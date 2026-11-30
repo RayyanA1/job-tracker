@@ -8,7 +8,10 @@ import { createApplicationsRepository } from './applications/persistence/applica
 import { createCvRouter } from './cvs/http/cv.routes.ts';
 import { createCvAttachmentRepository } from './cvs/persistence/cv-attachment.repository.ts';
 import { createCvPdfStore } from './cvs/persistence/cv-pdf.store.ts';
-import { loadProfile } from './cvs/persistence/cv-profile.store.ts';
+import {
+  loadProfile,
+  saveProfileEntry,
+} from './cvs/persistence/cv-profile.store.ts';
 import { createCvVersionRepository } from './cvs/persistence/cv-version.repository.ts';
 import { createCvDraftService } from './cvs/services/cv-draft.service.ts';
 import { createCvLibraryService } from './cvs/services/cv-library.service.ts';
@@ -39,11 +42,13 @@ export function createApp(pool: Pool) {
   );
   const sessions = createSessionRepository(pool, owner);
   const versions = createCvVersionRepository(pool, owner);
-  const loadOwnerProfile = () => loadProfile(owner);
+  const loadOwnerProfile = () => loadProfile(pool, owner);
   app.use(
     '/api/cvs',
     createCvRouter({
-      revisions: createRevisionService(sessions, owner),
+      revisions: createRevisionService(sessions, (entry) =>
+        saveProfileEntry(pool, owner, entry),
+      ),
       sessions,
       versions,
       loadProfile: loadOwnerProfile,

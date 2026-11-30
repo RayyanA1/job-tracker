@@ -46,7 +46,7 @@ function fixture() {
     list: vi.fn(),
     load: vi.fn(async () => ({ posting, revisions: [parent] })),
   };
-  return { sessions, service: createRevisionService(sessions, 'owner') };
+  return { sessions, service: createRevisionService(sessions, vi.fn()) };
 }
 function responses(...values: unknown[]) {
   vi.stubEnv('GEMINI_API_KEY', 'test');
