@@ -24,6 +24,8 @@ export async function initializeDatabase(pool: Pool) {
     ALTER TABLE cv_versions ADD COLUMN IF NOT EXISTS session_id uuid REFERENCES cv_sessions(id),
       ADD COLUMN IF NOT EXISTS revision integer, ADD COLUMN IF NOT EXISTS parent_id uuid REFERENCES cv_versions(id),
       ADD COLUMN IF NOT EXISTS trimmed boolean, ADD COLUMN IF NOT EXISTS assessment jsonb;
+    ALTER TABLE cv_versions ADD COLUMN IF NOT EXISTS request_id uuid, ADD COLUMN IF NOT EXISTS details jsonb;
+    CREATE UNIQUE INDEX IF NOT EXISTS cv_session_requests ON cv_versions(owner_id,session_id,request_id);
     CREATE UNIQUE INDEX IF NOT EXISTS cv_session_revisions ON cv_versions(owner_id,session_id,revision);
     CREATE TABLE IF NOT EXISTS application_cv_links (
       application_id uuid NOT NULL,

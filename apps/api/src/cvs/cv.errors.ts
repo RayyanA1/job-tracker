@@ -1,5 +1,6 @@
 export type CvErrorCode =
   | 'invalid-input'
+  | 'conflict'
   | 'not-found'
   | 'invalid-content'
   | 'provider-rate-limited'

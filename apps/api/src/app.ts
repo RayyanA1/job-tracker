@@ -1,7 +1,7 @@
+import { createRevisionService } from './cvs/services/cv-revision.service.ts';
 import { createSessionRepository } from './cvs/persistence/cv-session.repository.ts';
 import express from 'express';
 import type { Pool } from 'pg';
-import { fileURLToPath } from 'node:url';
 import { handleApiError } from './http/error-handler.ts';
 import { createApplicationsRouter } from './applications/http/application.routes.ts';
 import { createApplicationsRepository } from './applications/persistence/application.repository.ts';
@@ -15,6 +15,7 @@ import { createCvLibraryService } from './cvs/services/cv-library.service.ts';
 import { createJobPostingImporter } from './cvs/services/job-posting.service.ts';
 import { createHealthRouter } from './health/routes.ts';
 import { logger } from './utils/logger.ts';
+
 export function createApp(pool: Pool) {
   const app = express();
   const owner = 'local';
@@ -42,6 +43,7 @@ export function createApp(pool: Pool) {
   app.use(
     '/api/cvs',
     createCvRouter({
+      revisions: createRevisionService(sessions, owner),
       sessions,
       versions,
       loadProfile: loadOwnerProfile,
@@ -57,14 +59,6 @@ export function createApp(pool: Pool) {
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Not found' });
   });
-  app.use(
-    express.static(fileURLToPath(new URL('../../web/dist', import.meta.url))),
-  );
-  app.get('/{*path}', (_req, res) =>
-    res.sendFile(
-      fileURLToPath(new URL('../../web/dist/index.html', import.meta.url)),
-    ),
-  );
   app.use(handleApiError);
   return app;
 }

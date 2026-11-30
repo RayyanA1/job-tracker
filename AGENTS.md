@@ -4,9 +4,11 @@ When the user asks you to update the job tracker with new data, you may bypass t
 
 ## Git workflow
 
-Do not use Git worktrees unless the user explicitly asks for one.
+Work in the user's existing checkout on the currently checked-out branch. Do not create additional clones or worktrees.
 
-By default, fetch `origin/main`, create a new branch from it for each change, and open a new pull request against `main`. Use an existing pull request when the user asks to update it.
+Before starting work, run `git status --short --branch`. If there are staged, unstaged, or untracked changes, stop and ask the user how to handle them. Wait for their direction before editing files, stashing, committing, or switching branches.
+
+Keep commits on the checked-out branch unless the user directs a branch change. When asked to update an existing PR, use its head branch in this checkout.
 
 ## Backend layout
 

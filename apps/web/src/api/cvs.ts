@@ -1,3 +1,4 @@
+import type { RevisionFeedback, ProfileAssociation } from '@tracker/shared';
 import type {
   ReviewedDraft,
   SessionHistory,
@@ -9,6 +10,10 @@ import type {
 import { api } from './client';
 
 export const cvApi = {
+  revise: (id: string, feedback: RevisionFeedback) =>
+    api<ReviewedDraft>('/cvs/sessions/' + id + '/revisions', 'POST', feedback),
+  promote: (id: string, factId: string, value: ProfileAssociation) =>
+    api('/cvs/sessions/' + id + '/facts/' + factId + '/profile', 'POST', value),
   sessions: () => api<SessionSummary[]>('/cvs/sessions'),
   session: (id: string) => api<SessionHistory>('/cvs/sessions/' + id),
   profile: () => api<CvProfile>('/cvs/profile'),
