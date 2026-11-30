@@ -14,8 +14,18 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+  web:
+    build:
+      context: .
+      target: web
+    ports:
+      - "127.0.0.1:5173:80"
+    depends_on:
+      - app
   app:
-    build: .
+    build:
+      context: .
+      target: api
     ports:
       - '127.0.0.1:3001:3001'
     environment:

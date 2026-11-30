@@ -2,39 +2,27 @@
 
 React + Node.js + Postgres in an npm workspace. Start with a company and role, then track answers, your CV reference, next actions, and interview preparation.
 
-## Run everything with Docker
-
-Requires Docker with Compose. From this directory:
-
-```sh
-npm start
-```
-
-Or, without Node installed on your host:
-
-```sh
-docker compose up --build -d --wait
-```
-
-Open http://localhost:3001. The Node server serves both the built React frontend and the API. Postgres uses a named Docker volume, so data survives refreshes, restarts, rebuilds, and `docker compose down`.
-
-```sh
-npm stop                       # stop app and DB, preserve data
-npm start                      # start again
-```
-
-**Do not use `docker compose down -v` unless you intend to delete all tracker data.**
-
 ## Development
 
-Requires Node.js 24+ and Docker:
+Use Node.js 24+ and run `npm ci` once. For PostgreSQL, set `DATABASE_URL` in the root `.env` to use your local database, or start the existing Compose database with `docker compose up -d --wait db`.
+
+From the repository root, run each command in its own terminal:
 
 ```sh
-npm ci
-npm run dev
+npm run dev:api
 ```
 
-Open http://localhost:5173. This starts Postgres, the watched Node API on port 3001, and Vite on port 5173. Stop the containerized app first (`docker compose stop app`) if it already occupies port 3001. Ctrl+C stops the development servers; `npm stop` also stops Postgres.
+```sh
+npm run dev:web
+```
+
+Open http://localhost:5173. Vite reloads frontend edits and proxies API requests to port 3001. The API watcher restarts Express when backend files change. If switching from the full Docker stack, run `docker compose stop web app` first to free both ports.
+
+## Run everything with Docker
+
+Run `npm start` (or `docker compose up --build -d --wait`) and open http://localhost:5173. The web container serves the built frontend and proxies API requests to Express. Use `npm stop` to stop the stack. The PostgreSQL and PDF volumes survive `docker compose down`; adding `-v` deletes them.
+
+## Repository commands
 
 ```sh
 npm run lint
@@ -62,13 +50,13 @@ npm run format
 - `apps/web/src/api`: typed application API methods and the shared fetch client.
 - `apps/web/src/styles`: only shared global defaults and control/utility styles.
 - `apps/api/src/index.ts`: database initialization and server lifecycle.
-- `apps/api/src/app.ts`: Express composition, dependency wiring, and static frontend. Shared HTTP helpers live in `apps/api/src/http`.
+- `apps/api/src/app.ts`: Express composition, API routing and dependency wiring. Shared HTTP helpers live in `apps/api/src/http`.
 - `apps/api/src/health/routes.ts`: database-backed health endpoint.
 - `apps/api/src/applications`: application routes and validation in `http/`, with Postgres queries in `persistence/`.
 - `apps/api/src/cvs`: CV request handling in `http/`, workflows in `services/`, profile rules in `entities/`, and storage in `persistence/`. External integrations live in `clients/`, with separate parsing and PDF rendering folders.
 - `apps/api/src/db`: database pool creation and schema initialization.
 - `packages/shared`: shared TypeScript models, Zod validation, and workflow tests.
-- `compose.yaml`: app + Postgres 17, health checks, persistent volume.
+- `compose.yaml`: frontend, API, and Postgres 17, health checks, persistent volume.
 
 Reuses the Node Starter's ES modules, TypeScript, Pino logger implementation, Vitest testing convention, and Prettier/ESLint configurations. ESLint also checks API import boundaries between HTTP, services, and persistence.
 
@@ -82,7 +70,7 @@ Out of scope: transcripts, reminders, and Kanban.
 
 ## Persistence verification
 
-With the Docker app running, execute `node scripts/verify-persistence.mjs`. It creates a disposable record, saves all core fields, recreates both containers, compares every field, and removes only its own test record. This briefly interrupts the local app.
+With the Docker app running, execute `node scripts/verify-persistence.mjs`. It creates a disposable record, saves all core fields, recreates the containers, compares every field, and removes only its own test record. This briefly interrupts the local app.
 
 ## CV library and creator
 

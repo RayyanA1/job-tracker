@@ -7,7 +7,8 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "docker compose up -d --wait db && concurrently -k -n api,web \"npm run dev -w @tracker/api\" \"npm run dev -w @tracker/web\"",
+    "dev:api": "npm run dev -w @tracker/api",
+    "dev:web": "npm run dev -w @tracker/web",
     "start": "docker compose up --build -d --wait",
     "stop": "docker compose down",
     "build": "npm run build -w @tracker/web",
@@ -23,7 +24,6 @@
     "@types/pg": "^8.15.6",
     "@types/react": "^19.2.2",
     "@types/react-dom": "^19.2.2",
-    "concurrently": "^9.2.1",
     "eslint": "^10.15.0",
     "eslint-config-prettier": "^10.1.8",
     "prettier": "^3.6.2",
