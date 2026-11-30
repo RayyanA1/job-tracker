@@ -15,7 +15,8 @@ export const cvApi = {
   promote: (id: string, factId: string, value: ProfileAssociation) =>
     api('/cvs/sessions/' + id + '/facts/' + factId + '/profile', 'POST', value),
   sessions: () => api<SessionSummary[]>('/cvs/sessions'),
-  session: (id: string) => api<SessionHistory>('/cvs/sessions/' + id),
+  session: (id: string) =>
+    api<SessionHistory>('/cvs/sessions/' + encodeURIComponent(id)),
   profile: () => api<CvProfile>('/cvs/profile'),
   list: () => api<CvVersion[]>('/cvs'),
   posting: (url: string) => api<JobPosting>('/cvs/posting', 'POST', { url }),

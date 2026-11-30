@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import type {
   Coverage,
-  CvProfileEntry,
+  RevisionFeedback,
   SessionFact,
   ReviewedDraft,
 } from '@tracker/shared';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useNavigate, useSearch } from '@tanstack/react-router';
+import * as queries from '../../api/queries';
 import { cvApi } from '../../api/cvs';
 function PromoteFact({
   fact,
@@ -13,48 +16,41 @@ function PromoteFact({
   fact: SessionFact;
   sessionId: string;
 }) {
-  const [roles, setRoles] = useState<CvProfileEntry[] | null>(null);
+  const client = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const profile = useQuery({ ...queries.profile, enabled: editing });
+  const roles = profile.data?.entries.filter((e) => e.kind === 'role') ?? [];
   const [role, setRole] = useState(fact.roleId ?? '');
   const [name, setName] = useState('');
   const [message, setMessage] = useState('');
-  const [saving, setSaving] = useState(false);
+  const promote = useMutation({
+    mutationFn: () =>
+      cvApi.promote(sessionId, fact.id, {
+        roleId: role || null,
+        kind: role ? 'achievement' : 'project',
+        name,
+      }),
+    onSuccess: () => client.invalidateQueries(queries.profile),
+  });
   return (
     <section>
       <blockquote>{fact.text}</blockquote>
-      {roles === null ? (
-        <button
-          onClick={async () => {
-            try {
-              setRoles(
-                (await cvApi.profile()).entries.filter(
-                  (e) => e.kind === 'role',
-                ),
-              );
-            } catch (e) {
-              setMessage((e as Error).message);
-            }
-          }}
-        >
-          Save to my profile
-        </button>
+      {!editing ? (
+        <button onClick={() => setEditing(true)}>Save to my profile</button>
+      ) : profile.isPending ? (
+        <p>Loading profile…</p>
+      ) : profile.error ? (
+        <p role="alert">{profile.error.message}</p>
       ) : (
         <form
-          onSubmit={async (e) => {
+          onSubmit={(e) => {
             e.preventDefault();
-            setSaving(true);
-            try {
-              await cvApi.promote(sessionId, fact.id, {
-                roleId: role || null,
-                kind: role ? 'achievement' : 'project',
-                name,
-              });
-              setRoles(null);
-              setMessage('Saved to your CV Profile.');
-            } catch (e) {
-              setMessage((e as Error).message);
-            } finally {
-              setSaving(false);
-            }
+            promote.mutate(undefined, {
+              onSuccess: () => {
+                setEditing(false);
+                setMessage('Saved to your CV Profile.');
+              },
+            });
           }}
         >
           <label>
@@ -76,9 +72,10 @@ function PromoteFact({
               onChange={(e) => setName(e.target.value)}
             />
           </label>
-          <button disabled={saving}>Confirm profile entry</button>
+          <button disabled={promote.isPending}>Confirm profile entry</button>
         </form>
       )}
+      {promote.error && <p role="alert">{promote.error.message}</p>}
       {message && <p role="status">{message}</p>}
     </section>
   );
@@ -86,17 +83,36 @@ function PromoteFact({
 export function CvRevisionReview({
   draft,
   history,
-  onHistory,
 }: {
   draft: ReviewedDraft;
   history: ReviewedDraft[];
-  onHistory: (rows: ReviewedDraft[]) => void;
 }) {
   const [text, setText] = useState('');
   const [experience, setExperience] = useState('');
   const [gap, setGap] = useState<string | null>(null);
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  const search = useSearch({ from: '__root__' });
+  const tab = search.tab === 'preview' ? 'CV preview' : 'Assessment';
+  const mutation = useMutation({
+    mutationFn: (feedback: RevisionFeedback) =>
+      cvApi.revise(draft.sessionId, feedback),
+    onSuccess: (next) => {
+      client.setQueryData(
+        queries.session(draft.sessionId).queryKey,
+        (old) =>
+          old && {
+            ...old,
+            revisions: [
+              ...old.revisions.filter((r) => r.id !== next.id),
+              next,
+            ].sort((a, b) => a.revision - b.revision),
+          },
+      );
+    },
+  });
+  const busy = mutation.isPending;
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const previous = history.find((r) => r.revision === draft.revision - 1);
   const changes = previous
@@ -113,30 +129,20 @@ export function CvRevisionReview({
   const removed = priorPassages.filter(
     (p) => !draft.assessment.passages.some((now) => p.text === now.text),
   );
-  async function revise() {
+  function revise() {
     setError('');
-    setBusy(true);
-    try {
-      const next = await cvApi.revise(draft.sessionId, {
-        parentId: draft.id,
-        requestId,
-        text,
-        experience,
-        requirementId: gap,
-      });
-      onHistory([...history.filter((r) => r.revision < next.revision), next]);
-      setText('');
-      setExperience('');
-      setGap(null);
-      setRequestId(crypto.randomUUID());
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    mutation.mutate(
+      { parentId: draft.id, requestId, text, experience, requirementId: gap },
+      {
+        onSuccess: (next) =>
+          void navigate({
+            to: '.',
+            search: (prev) => ({ ...prev, revision: next.id }),
+          }),
+        onError: (e) => setError(e.message),
+      },
+    );
   }
-
-  const [tab, setTab] = useState('Assessment');
   const { score, requirements, passages, summary } = draft.assessment;
   const priority = { mandatory: 0, core: 1, preferred: 2 };
   const gaps = requirements
@@ -272,7 +278,19 @@ export function CvRevisionReview({
       </section>
       <div className="cv-mobile-tabs cv-view-switch">
         {['Assessment', 'CV preview'].map((t) => (
-          <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
+          <button
+            key={t}
+            aria-pressed={tab === t}
+            onClick={() =>
+              void navigate({
+                to: '.',
+                search: {
+                  ...search,
+                  tab: t === 'CV preview' ? 'preview' : undefined,
+                },
+              })
+            }
+          >
             {t}
           </button>
         ))}
@@ -352,7 +370,15 @@ export function CvRevisionReview({
         <button
           onClick={async () => {
             try {
-              onHistory((await cvApi.session(draft.sessionId)).revisions);
+              await client.fetchQuery({
+                ...queries.session(draft.sessionId),
+                staleTime: 0,
+              });
+              void navigate({
+                to: '/cvs/sessions/$sessionId',
+                params: { sessionId: draft.sessionId },
+                search: { ...search, revision: undefined },
+              });
               setRequestId(crypto.randomUUID());
               setError('');
             } catch (e) {

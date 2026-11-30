@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import type { ApplicationFilters } from './useApplicationFilters';
 import { BriefcaseBusiness, Plus, Search, CalendarDays } from 'lucide-react';
 import { statuses, progress } from '@tracker/shared';
@@ -17,7 +18,6 @@ const dateLabel = (s: string) =>
 export function ApplicationsPage({
   apps,
   loading,
-  onOpen,
   onAdd,
   filter,
   setFilter,
@@ -28,7 +28,6 @@ export function ApplicationsPage({
 }: ApplicationFilters & {
   apps: Application[];
   loading: boolean;
-  onOpen: (application: Application) => void;
   onAdd: () => void;
 }) {
   const shown = apps
@@ -140,9 +139,11 @@ export function ApplicationsPage({
                 {shown.map((a) => (
                   <tr key={a.id}>
                     <td>
-                      <button
+                      <Link
                         className="company-link"
-                        onClick={() => onOpen(a)}
+                        to="/applications/$applicationId"
+                        params={{ applicationId: a.id }}
+                        search={true}
                       >
                         <span className="company-icon">
                           {a.company.slice(0, 1).toUpperCase()}
@@ -151,7 +152,7 @@ export function ApplicationsPage({
                           <strong>{a.company}</strong>
                           <small>{a.role}</small>
                         </span>
-                      </button>
+                      </Link>
                     </td>
                     <td>
                       <Badge status={a.status} />

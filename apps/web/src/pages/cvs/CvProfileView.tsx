@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import type { CvProfile, CvProfileEntry } from '@tracker/shared';
-import { cvApi } from '../../api/cvs';
+import * as queries from '../../api/queries';
 import { Card } from '../../components/Card/Card';
 import './CvProfileView.css';
 
@@ -290,28 +290,11 @@ function Profile({ profile }: { profile: CvProfile }) {
 }
 
 export function CvProfileView() {
-  const [profile, setProfile] = useState<CvProfile>();
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    let active = true;
-    cvApi
-      .profile()
-      .then((result) => {
-        if (active) setProfile(result);
-      })
-      .catch((error: Error) => {
-        if (active) setError(error.message);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
+  const { data: profile, error } = useQuery(queries.profile);
   if (error)
     return (
       <p role="alert" className="cv-error">
-        {error}
+        {error.message}
       </p>
     );
   if (!profile) return <p role="status">Loading CV profile…</p>;
