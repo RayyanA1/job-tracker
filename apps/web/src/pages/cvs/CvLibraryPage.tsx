@@ -280,7 +280,7 @@ export function CvLibraryPage({
             Save this version
           </button>
           <CvRevisionReview
-            key={draft.sessionId}
+            key={draft.id}
             draft={draft}
             history={history}
             onHistory={(rows) => {

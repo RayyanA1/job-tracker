@@ -9,7 +9,13 @@ type GeminiRequest<T> = {
   schema: z.ZodType<T>;
   maxOutputTokens?: number;
   thinkingLevel?: 'MINIMAL' | 'LOW' | undefined;
-  stage?: 'draft' | 'verification' | 'requirements' | 'assessment' | 'feedback';
+  stage?:
+    | 'draft'
+    | 'verification'
+    | 'requirements'
+    | 'assessment'
+    | 'summary'
+    | 'feedback';
 };
 
 export async function requestGeminiJson<T>({

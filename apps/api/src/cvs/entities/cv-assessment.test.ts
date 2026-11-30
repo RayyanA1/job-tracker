@@ -85,6 +85,7 @@ it('assesses the driving posting against only visible software CV evidence', asy
   provider({ items });
   const result = await assess(reqs, cv, profile);
   expect(result.score).toBe(10);
+  expect(result.summary).toBeNull();
   expect(
     result.passages.find((p) => p.id === 'skill-team')?.sources[0]?.id,
   ).toBe('team');
