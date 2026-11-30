@@ -77,8 +77,8 @@ export function createCvRouter({
     res.json(await loadProfile());
   });
   router.post('/posting', async (req, res) => {
-    const { url } = validated(postingSchema, req.body);
-    res.json(await importPosting(url));
+    const { url, html } = validated(postingSchema, req.body);
+    res.json(await importPosting(url, html));
   });
   router.post('/drafts', async (req, res) => {
     const job = validated(draftSchema, req.body);

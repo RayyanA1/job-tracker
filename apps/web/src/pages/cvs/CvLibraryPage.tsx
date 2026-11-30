@@ -9,6 +9,7 @@ import { Card } from '../../components/Card/Card';
 import { Field } from '../../components/Field/Field';
 import { PageHeading } from '../../components/PageHeading/PageHeading';
 import { CvProfileView } from './CvProfileView';
+import { copyPageBookmarklet, parseCopiedPage } from './copied-page';
 import './CvLibraryPage.css';
 
 const blankJob = { url: '', company: '', title: '', description: '' };
@@ -30,6 +31,7 @@ export function CvLibraryPage({
   const context = { application: application?.id };
   const [job, setJob] = useState(application?.job ?? blankJob);
   const [notice, setNotice] = useState('');
+  const [pasteError, setPasteError] = useState('');
   const creating = view === 'new';
   const showProfile = view === 'profile';
   const versionList = useQuery({ ...queries.versions, enabled: !showProfile });
@@ -86,33 +88,56 @@ export function CvLibraryPage({
           : attachVersion.isPending
             ? 'Attaching CV…'
             : '';
-  const error = [
-    current,
-    versionList,
-    sessionList,
-    attachment,
-    read,
-    generateDraft,
-    saveVersion,
-    importVersion,
-    attachVersion,
-  ].find((result) => result.error)?.error?.message;
+  const error =
+    pasteError ||
+    [
+      current,
+      versionList,
+      sessionList,
+      attachment,
+      read,
+      generateDraft,
+      saveVersion,
+      importVersion,
+      attachVersion,
+    ].find((result) => result.error)?.error?.message;
 
   function update(field: keyof JobPosting, value: string) {
     setJob((job) => ({ ...job, [field]: value }));
   }
 
-  function importPosting() {
-    read.mutate(job.url.trim(), {
-      onSuccess: (result) => {
-        setJob({
-          ...result,
-          company: result.company || job.company,
-          title: result.title || job.title,
-        });
-        setNotice('Posting imported. Review the details before generating.');
+  function importPosting(html?: string, url = job.url.trim()) {
+    setPasteError('');
+    read.mutate(
+      { url, html },
+      {
+        onSuccess: (result) => {
+          setJob({
+            ...result,
+            company: result.company || job.company,
+            title: result.title || job.title,
+          });
+          setNotice('Posting imported. Review the details before generating.');
+        },
       },
-    });
+    );
+  }
+
+  async function pasteCopiedPage() {
+    let page = null;
+    try {
+      page = parseCopiedPage(await navigator.clipboard.readText());
+    } catch {
+      // Clipboard access denied; fall through to the message below.
+    }
+    if (!page) {
+      setPasteError(
+        'No copied page found. Run the “Copy job page” bookmarklet on the posting first, then try again.',
+      );
+      return;
+    }
+    setJob((job) => ({ ...job, url: page.url }));
+    importPosting(page.html, page.url);
   }
 
   function generate(event: FormEvent) {
@@ -199,12 +224,33 @@ export function CvLibraryPage({
                 <button
                   className="secondary"
                   type="button"
-                  onClick={importPosting}
+                  onClick={() => importPosting()}
                   disabled={!job.url.trim()}
                 >
                   Read posting
                 </button>
+                <button
+                  className="secondary"
+                  type="button"
+                  onClick={() => void pasteCopiedPage()}
+                >
+                  Paste copied page
+                </button>
               </div>
+              <p className="cv-hint">
+                Site blocks “Read posting”? Drag{' '}
+                <a
+                  ref={(link) =>
+                    link?.setAttribute('href', copyPageBookmarklet)
+                  }
+                  onClick={(event) => event.preventDefault()}
+                  title="Drag to your bookmarks bar"
+                >
+                  Copy job page
+                </a>{' '}
+                to your bookmarks bar, click it on the posting, then choose
+                “Paste copied page”.
+              </p>
               <div className="cv-fields">
                 <Field label="Job title">
                   <input

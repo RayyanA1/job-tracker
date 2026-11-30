@@ -10,7 +10,10 @@ export const draftSchema = z.object({
   description: z.string().trim().min(1).max(30_000),
 });
 
-export const postingSchema = z.object({ url: httpUrl });
+export const postingSchema = z.object({
+  url: httpUrl,
+  html: z.string().min(1).max(4_000_000).optional(),
+});
 export const pdfNameSchema = z.string().trim().min(1).max(255);
 export const cvIdSchema = z.uuid();
 export const attachmentSchema = z.object({ cvId: cvIdSchema.nullable() });

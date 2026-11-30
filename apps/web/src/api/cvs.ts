@@ -19,7 +19,8 @@ export const cvApi = {
     api<SessionHistory>('/cvs/sessions/' + encodeURIComponent(id)),
   profile: () => api<CvProfile>('/cvs/profile'),
   list: () => api<CvVersion[]>('/cvs'),
-  posting: (url: string) => api<JobPosting>('/cvs/posting', 'POST', { url }),
+  posting: ({ url, html }: { url: string; html?: string | undefined }) =>
+    api<JobPosting>('/cvs/posting', 'POST', { url, html }),
   draft: (job: JobPosting) => api<ReviewedDraft>('/cvs/drafts', 'POST', job),
   save: (id: string) => api<CvVersion>(`/cvs/drafts/${id}/save`, 'POST'),
   getAttachment: (id: string) =>

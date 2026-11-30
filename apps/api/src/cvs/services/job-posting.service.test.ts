@@ -75,6 +75,22 @@ describe('job posting import', () => {
     },
   );
 
+  it('extracts from page HTML copied in the browser without fetching the URL', async () => {
+    const { fetchModel, fetchPosting, importPosting } = setup(
+      modelResponse(extraction),
+    );
+    const html = `<main><h1>${extraction.title}</h1><p>${extraction.description}</p></main>`;
+    await expect(importPosting(url, html)).resolves.toEqual({
+      url,
+      company: extraction.company,
+      title: extraction.title,
+      description: extraction.description,
+    });
+    expect(fetchPosting).not.toHaveBeenCalled();
+    const body = JSON.parse(String(fetchModel.mock.calls[0]![1]?.body));
+    expect(body.contents[0].parts[0].text).toContain(extraction.description);
+  });
+
   it.each([
     [{ ...extraction, found: false }, 'posting-not-found'],
     [{ ...extraction, description: '   ' }, 'empty-description'],
