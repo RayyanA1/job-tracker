@@ -1,11 +1,9 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import * as queries from '../../api/queries';
 import { CvRevisionReview } from './CvRevisionReview';
-import { useEffect, useState, type FormEvent } from 'react';
-import type {
-  SessionSummary,
-  ReviewedDraft,
-  CvVersion,
-  JobPosting,
-} from '@tracker/shared';
+import { useState, type FormEvent } from 'react';
+import type { CvVersion, JobPosting } from '@tracker/shared';
 import { cvApi } from '../../api/cvs';
 import { Card } from '../../components/Card/Card';
 import { Field } from '../../components/Field/Field';
@@ -18,118 +16,114 @@ const blankJob = { url: '', company: '', title: '', description: '' };
 export function CvLibraryPage({
   application,
   onReturn,
+  view,
+  sessionId,
 }: {
   application: { id: string; job: JobPosting } | null;
   onReturn: () => void;
+  view: 'library' | 'new' | 'profile' | 'session';
+  sessionId: string | undefined;
 }) {
-  const [showProfile, setShowProfile] = useState(false);
+  const navigate = useNavigate();
+  const search = useSearch({ from: '__root__' });
+  const client = useQueryClient();
+  const context = { application: application?.id };
   const [job, setJob] = useState(application?.job ?? blankJob);
-  const [versions, setVersions] = useState<CvVersion[]>([]);
-  const [draft, setDraft] = useState<ReviewedDraft | null>(null);
-  const [sessions, setSessions] = useState<SessionSummary[]>([]);
-  const [history, setHistory] = useState<ReviewedDraft[]>([]);
-  const [saved, setSaved] = useState<CvVersion | null>(null);
-  const [attachedId, setAttachedId] = useState<string | null>(null);
-  const [creating, setCreating] = useState(!!application);
-  const [busy, setBusy] = useState('');
   const [notice, setNotice] = useState('');
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let active = true;
-    cvApi
-      .sessions()
-      .then((rows) => {
-        if (active) setSessions(rows);
-      })
-      .catch((e) => {
-        if (active) setError(e.message);
+  const creating = view === 'new';
+  const showProfile = view === 'profile';
+  const versionList = useQuery({ ...queries.versions, enabled: !showProfile });
+  const sessionList = useQuery({ ...queries.sessions, enabled: !showProfile });
+  const current = useQuery({
+    ...queries.session(sessionId ?? ''),
+    enabled: !!sessionId,
+  });
+  const attachment = useQuery({
+    ...queries.attachment(application?.id ?? ''),
+    enabled: !!application && !showProfile,
+  });
+  const versions = versionList.data ?? [];
+  const sessions = sessionList.data ?? [];
+  const history = current.data?.revisions ?? [];
+  const draft = search.revision
+    ? history.find((r) => r.id === search.revision)
+    : history.at(-1);
+  const loading = versionList.isPending;
+  const attachedId = attachment.data?.id;
+  const read = useMutation({ mutationFn: cvApi.posting });
+  const generateDraft = useMutation({
+    mutationFn: cvApi.draft,
+    onSuccess: (created, posting) => {
+      client.setQueryData(queries.session(created.sessionId).queryKey, {
+        posting,
+        revisions: [created],
       });
-    cvApi
-      .list()
-      .then((list) => {
-        if (active)
-          setVersions((current) => [
-            ...current,
-            ...list.filter((item) => !current.some((cv) => cv.id === item.id)),
-          ]);
-      })
-      .catch((error: Error) => {
-        if (active) setError(error.message);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  async function perform(action: string, run: () => Promise<void>) {
-    setError('');
-    setNotice('');
-    setBusy(action);
-    try {
-      await run();
-    } catch (error) {
-      setError((error as Error).message);
-    } finally {
-      setBusy('');
-    }
-  }
+      return client.invalidateQueries(queries.sessions);
+    },
+  });
+  const saveVersion = useMutation({
+    mutationFn: cvApi.save,
+    onSuccess: () => client.invalidateQueries(queries.versions),
+  });
+  const importVersion = useMutation({
+    mutationFn: cvApi.import,
+    onSuccess: () => client.invalidateQueries(queries.versions),
+  });
+  const attachVersion = useMutation({
+    mutationFn: (cv: CvVersion) => cvApi.attach(application!.id, cv.id),
+    onSuccess: (_, cv) => {
+      client.setQueryData(queries.attachment(application!.id).queryKey, cv);
+    },
+  });
+  const busy = read.isPending
+    ? 'Reading posting…'
+    : generateDraft.isPending
+      ? 'Generating draft…'
+      : saveVersion.isPending
+        ? 'Saving PDF…'
+        : importVersion.isPending
+          ? 'Importing PDF…'
+          : attachVersion.isPending
+            ? 'Attaching CV…'
+            : '';
+  const error = [
+    current,
+    versionList,
+    sessionList,
+    attachment,
+    read,
+    generateDraft,
+    saveVersion,
+    importVersion,
+    attachVersion,
+  ].find((result) => result.error)?.error?.message;
 
   function update(field: keyof JobPosting, value: string) {
     setJob((job) => ({ ...job, [field]: value }));
   }
 
   function importPosting() {
-    return perform('Reading posting…', async () => {
-      const result = await cvApi.posting(job.url.trim());
-      setJob({
-        ...result,
-        company: result.company || job.company,
-        title: result.title || job.title,
-      });
-      setNotice('Posting imported. Review the details before generating.');
+    read.mutate(job.url.trim(), {
+      onSuccess: (result) => {
+        setJob({
+          ...result,
+          company: result.company || job.company,
+          title: result.title || job.title,
+        });
+        setNotice('Posting imported. Review the details before generating.');
+      },
     });
   }
 
   function generate(event: FormEvent) {
     event.preventDefault();
-    void perform('Generating draft…', async () => {
-      const created = await cvApi.draft(job);
-      setDraft(created);
-      setHistory([created]);
-      setCreating(false);
-      setSessions((rows) => [
-        { id: created.sessionId, title: job.title, company: job.company },
-        ...rows,
-      ]);
-      setSaved(null);
-      setNotice('Draft ready. Review the wording and its profile sources.');
-    });
-  }
-
-  function save() {
-    if (!draft) return;
-    void perform('Saving PDF…', async () => {
-      const version = await cvApi.save(draft.id);
-      setSaved(version);
-      setVersions((current) => [
-        version,
-        ...current.filter((cv) => cv.id !== version.id),
-      ]);
-      setNotice('CV saved to the library.');
-    });
-  }
-
-  function attach(version: CvVersion) {
-    if (!application) return;
-    void perform('Attaching CV…', async () => {
-      await cvApi.attach(application.id, version.id);
-      setAttachedId(version.id);
-      setNotice('CV attached to this application.');
+    generateDraft.mutate(job, {
+      onSuccess: (created) =>
+        void navigate({
+          to: '/cvs/sessions/$sessionId',
+          params: { sessionId: created.sessionId },
+          search: context,
+        }),
     });
   }
 
@@ -146,12 +140,7 @@ export function CvLibraryPage({
       >
         <button
           className="primary"
-          onClick={() => {
-            setShowProfile(false);
-            setDraft(null);
-            setSaved(null);
-            setCreating(true);
-          }}
+          onClick={() => void navigate({ to: '/cvs/new', search: context })}
           disabled={creating && !showProfile}
         >
           Create CV
@@ -161,14 +150,14 @@ export function CvLibraryPage({
         <button
           type="button"
           aria-pressed={!showProfile}
-          onClick={() => setShowProfile(false)}
+          onClick={() => void navigate({ to: '/cvs', search: context })}
         >
           Saved Versions
         </button>
         <button
           type="button"
           aria-pressed={showProfile}
-          onClick={() => setShowProfile(true)}
+          onClick={() => void navigate({ to: '/cvs/profile', search: context })}
         >
           CV Profile
         </button>
@@ -250,10 +239,21 @@ export function CvLibraryPage({
           </form>
         </Card>
       )}
+      {sessionId && current.isPending && (
+        <p role="status">Loading tailoring session…</p>
+      )}
+      {current.data && !draft && (
+        <p role="alert">
+          Revision not found.{' '}
+          <Link to="." search={context}>
+            Open latest revision
+          </Link>
+        </p>
+      )}
       {draft && (
         <Card className="cv-stack">
           <h2>
-            {job.title} · {job.company}
+            {current.data?.posting.title} · {current.data?.posting.company}
           </h2>
           <label>
             Revision{' '}
@@ -261,8 +261,10 @@ export function CvLibraryPage({
               aria-label="Revision"
               value={draft.id}
               onChange={(e) => {
-                setDraft(history.find((r) => r.id === e.target.value)!);
-                setSaved(null);
+                void navigate({
+                  to: '.',
+                  search: { ...search, revision: e.target.value },
+                });
               }}
             >
               {history.map((r) => (
@@ -274,44 +276,31 @@ export function CvLibraryPage({
           </label>
           <button
             className="primary"
-            disabled={!!busy || saved?.id === draft.id}
-            onClick={save}
+            disabled={!!busy || versions.some((v) => v.id === draft.id)}
+            onClick={() =>
+              saveVersion.mutate(draft.id, {
+                onSuccess: () => setNotice('CV saved to the library.'),
+              })
+            }
           >
             Save this version
           </button>
-          <CvRevisionReview
-            key={draft.id}
-            draft={draft}
-            history={history}
-            onHistory={(rows) => {
-              setHistory(rows);
-              setDraft(rows.at(-1)!);
-              setSaved(null);
-            }}
-          />
+          <CvRevisionReview key={draft.id} draft={draft} history={history} />
         </Card>
       )}
       {sessions.length > 0 && (
         <Card className="cv-stack">
           <h2>Tailoring sessions</h2>
           {sessions.map((s) => (
-            <button
+            <Link
               className="secondary"
-              disabled={!!busy}
               key={s.id}
-              onClick={() =>
-                void perform('Opening session…', async () => {
-                  const data = await cvApi.session(s.id);
-                  setHistory(data.revisions);
-                  setDraft(data.revisions.at(-1)!);
-                  setJob(data.posting);
-                  setCreating(false);
-                  setSaved(null);
-                })
-              }
+              to="/cvs/sessions/$sessionId"
+              params={{ sessionId: s.id }}
+              search={context}
             >
               {s.title} · {s.company}
-            </button>
+            </Link>
           ))}
         </Card>
       )}
@@ -327,10 +316,8 @@ export function CvLibraryPage({
                 const file = event.currentTarget.files?.[0];
                 event.currentTarget.value = '';
                 if (!file) return;
-                void perform('Importing PDF…', async () => {
-                  const version = await cvApi.import(file);
-                  setVersions((current) => [version, ...current]);
-                  setNotice('PDF imported.');
+                importVersion.mutate(file, {
+                  onSuccess: () => setNotice('PDF imported.'),
                 });
               }}
             />
@@ -355,7 +342,12 @@ export function CvLibraryPage({
                   <button
                     className="secondary"
                     disabled={!!busy || attachedId === cv.id}
-                    onClick={() => attach(cv)}
+                    onClick={() =>
+                      attachVersion.mutate(cv, {
+                        onSuccess: () =>
+                          setNotice('CV attached to this application.'),
+                      })
+                    }
                   >
                     {attachedId === cv.id
                       ? 'Attached'
