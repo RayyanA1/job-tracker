@@ -96,12 +96,14 @@ it('stores a lower score when a revision drops previously demonstrated coverage'
         explanation: 'No visible passage demonstrates this requirement.',
       })),
     },
+    { summary: 'Bring your recorded teamwork experience back into the CV.' },
     { unmet: [] },
   );
   const result = await service.revise('session', {
     ...feedback,
     text: 'Remove the skills list.',
   });
+  expect(result.assessment.summary).toContain('teamwork');
   expect(result.assessment.score).toBe(0);
   expect(result.details?.facts).toEqual([]);
   expect(parent.assessment.score).toBe(14);

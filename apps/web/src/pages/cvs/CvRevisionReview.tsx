@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type {
+  Coverage,
   CvProfileEntry,
   SessionFact,
   ReviewedDraft,
@@ -135,106 +136,172 @@ export function CvRevisionReview({
     }
   }
 
-  const [tab, setTab] = useState('CV');
-  const { score, requirements, passages } = draft.assessment;
+  const [tab, setTab] = useState('Assessment');
+  const { score, requirements, passages, summary } = draft.assessment;
+  const priority = { mandatory: 0, core: 1, preferred: 2 };
+  const gaps = requirements
+    .filter((r) => r.status !== 'demonstrated')
+    .sort((a, b) => priority[a.category] - priority[b.category]);
+  const covered = requirements.filter((r) => r.status === 'demonstrated');
+  const latest = draft.id === history.at(-1)?.id;
+  function requirement(r: Coverage) {
+    return (
+      <article key={r.id}>
+        <small className="cv-coverage">
+          {r.category} · {r.status}
+        </small>
+        <h4>{r.quote}</h4>
+        <p>{r.explanation}</p>
+        {r.omittedSources.length > 0 && (
+          <details>
+            <summary>
+              Available profile evidence ({r.omittedSources.length})
+            </summary>
+            {r.omittedSources.map((s) => (
+              <blockquote key={s.id}>{s.text}</blockquote>
+            ))}
+          </details>
+        )}
+        {r.passageIds.length > 0 && (
+          <details>
+            <summary>CV evidence ({r.passageIds.length})</summary>
+            {r.passageIds.map((id) => {
+              const passage = passages.find((p) => p.id === id)!;
+              return (
+                <div key={id}>
+                  <blockquote>{passage.text}</blockquote>
+                  <details>
+                    <summary>Profile sources</summary>
+                    {passage.sources.map((s) => (
+                      <p key={s.id}>{s.text}</p>
+                    ))}
+                  </details>
+                </div>
+              );
+            })}
+          </details>
+        )}
+        {latest &&
+          r.status !== 'demonstrated' &&
+          (gap === r.id ? (
+            <div className="cv-stack cv-inline-edit">
+              <label>
+                Your experience
+                <textarea
+                  autoFocus
+                  value={experience}
+                  disabled={busy}
+                  placeholder="What did you do, and what was the outcome?"
+                  onChange={(e) => {
+                    setExperience(e.target.value);
+                    setRequestId(crypto.randomUUID());
+                  }}
+                />
+              </label>
+              <div className="cv-actions">
+                <button
+                  className="primary"
+                  disabled={busy || !experience.trim()}
+                  onClick={() => void revise()}
+                >
+                  {busy ? 'Revising…' : 'Generate revision'}
+                </button>
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    setGap(null);
+                    setExperience('');
+                    setRequestId(crypto.randomUUID());
+                  }}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              className="secondary"
+              disabled={busy || !!experience.trim()}
+              onClick={() => {
+                setGap(r.id);
+                setRequestId(crypto.randomUUID());
+              }}
+            >
+              Add experience
+            </button>
+          ))}
+      </article>
+    );
+  }
   return (
     <>
-      <p>
-        <strong>
-          CV relevance ·{' '}
+      <section className="cv-verdict" aria-label="CV relevance">
+        <h3>CV relevance</h3>
+        <strong className="cv-score">
           {score === null ? 'Insufficient detail' : score + '/100'}
         </strong>
-      </p>
-      {requirements
-        .filter(
-          (r) => r.category === 'mandatory' && r.status !== 'demonstrated',
-        )
-        .map((r) => (
-          <p key={r.id}>
-            Mandatory · {r.status} · {r.quote}
+        {previous && (
+          <p className="cv-score-change">
+            Previous revision ·{' '}
+            {previous.assessment.score === null
+              ? 'Insufficient detail'
+              : previous.assessment.score + '/100'}
           </p>
-        ))}
-      <div className="cv-mobile-tabs">
-        {['CV', 'Assessment'].map((t) => (
+        )}
+        {summary && <p>{summary}</p>}
+        {summary === null && (
+          <p>Gemini’s summary was unavailable for this revision.</p>
+        )}
+        {previous &&
+          (changes.length ? (
+            <ul>
+              {changes.map((r) => (
+                <li key={r.id}>
+                  {r.quote} ·{' '}
+                  {
+                    previous.assessment.requirements.find((p) => p.id === r.id)
+                      ?.status
+                  }{' '}
+                  → {r.status}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>Requirement coverage stayed the same.</p>
+          ))}
+      </section>
+      <div className="cv-mobile-tabs cv-view-switch">
+        {['Assessment', 'CV preview'].map((t) => (
           <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
             {t}
           </button>
         ))}
       </div>
       <div className="cv-review-columns" data-tab={tab}>
+        <section aria-label="Assessment">
+          <h3>Gaps to address ({gaps.length})</h3>
+          {gaps.map(requirement)}
+          {!requirements.length && (
+            <p>No assessable requirements were identified in the posting.</p>
+          )}
+          {!!covered.length && (
+            <details className="cv-covered">
+              <summary>Covered requirements ({covered.length})</summary>
+              {covered.map(requirement)}
+            </details>
+          )}
+        </section>
         <section aria-label="Fitted CV">
+          <h3>CV preview</h3>
           <iframe title="Fitted CV" src={cvApi.pdf(draft.id)} />
           <a href={cvApi.pdf(draft.id)} target="_blank" rel="noreferrer">
             Open PDF preview
           </a>
         </section>
-        <section aria-label="Assessment">
-          <h3>Assessment</h3>
-          {requirements.map((r) => (
-            <article key={r.id}>
-              <h4>{r.quote}</h4>
-              <small>
-                {r.category} · {r.status}
-              </small>
-              <p>{r.explanation}</p>
-              {r.status !== 'demonstrated' && (
-                <button
-                  onClick={() => {
-                    setGap(r.id);
-                    setRequestId(crypto.randomUUID());
-                    setTab('Assessment');
-                    requestAnimationFrame(() =>
-                      document.getElementById('cv-new-experience')?.focus(),
-                    );
-                  }}
-                >
-                  Add experience
-                </button>
-              )}
-              {r.passageIds.map((id) => {
-                const p = passages.find((p) => p.id === id)!;
-                return (
-                  <details key={id}>
-                    <summary>{p.text}</summary>
-                    {p.sources.map((s) => (
-                      <p key={s.id}>{s.text}</p>
-                    ))}
-                  </details>
-                );
-              })}
-              {r.status !== 'demonstrated' &&
-                (r.omittedSources.length ? (
-                  r.omittedSources.map((s) => (
-                    <p key={s.id}>Additional recorded evidence · {s.text}</p>
-                  ))
-                ) : (
-                  <p>No additional evidence identified.</p>
-                ))}
-            </article>
-          ))}
-        </section>
       </div>
       {previous && (
-        <section>
-          <h3>Revision comparison</h3>
-          <p>
-            Relevance · {previous.assessment.score ?? 'Insufficient detail'} →{' '}
-            {score ?? 'Insufficient detail'}
-          </p>
-          {changes.length ? (
-            changes.map((r) => (
-              <p key={r.id}>
-                {r.quote} ·{' '}
-                {
-                  previous.assessment.requirements.find((p) => p.id === r.id)
-                    ?.status
-                }{' '}
-                → {r.status}
-              </p>
-            ))
-          ) : (
-            <p>Requirement coverage stayed the same.</p>
-          )}
+        <details className="cv-comparison">
+          <summary>Compare wording with revision {previous.revision}</summary>
           {removed.map((p) => (
             <p key={p.id}>
               <del>{p.text}</del>
@@ -245,47 +312,41 @@ export function CvRevisionReview({
               <ins>{p.text}</ins>
             </p>
           ))}
-          {draft.details?.unmet.map((s, i) => (
-            <p key={i}>Request left open · {s}</p>
-          ))}
-        </section>
+          {!edited.length && !removed.length && <p>No wording changes.</p>}
+        </details>
       )}
-      <form
-        className="cv-stack"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void revise();
-        }}
-      >
-        <fieldset disabled={busy} className="cv-stack">
-          <label>
-            Revise this CV
-            <textarea
-              value={text}
-              onChange={(e) => {
-                setText(e.target.value);
-                setRequestId(crypto.randomUUID());
-              }}
-            />
-          </label>
-          {gap && (
+      {draft.details?.unmet.map((s, i) => (
+        <p key={i}>Request left open · {s}</p>
+      ))}
+      {latest && (
+        <form
+          className="cv-stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void revise();
+          }}
+        >
+          <fieldset disabled={busy} className="cv-stack">
             <label>
-              Experience for “{requirements.find((r) => r.id === gap)?.quote}”
+              General revision instructions
               <textarea
-                id="cv-new-experience"
-                value={experience}
+                value={text}
+                placeholder="For example, shorten the introduction."
                 onChange={(e) => {
-                  setExperience(e.target.value);
+                  setText(e.target.value);
                   setRequestId(crypto.randomUUID());
                 }}
               />
             </label>
-          )}
-          <button disabled={!text.trim() && !experience.trim()}>
-            {busy ? 'Revising…' : 'Generate revision'}
-          </button>
-        </fieldset>
-      </form>
+            <button
+              className="primary"
+              disabled={!text.trim() && !experience.trim()}
+            >
+              {busy ? 'Revising…' : 'Generate revision'}
+            </button>
+          </fieldset>
+        </form>
+      )}
       {error && <p role="alert">{error}</p>}
       {error.includes('Reload') && (
         <button

@@ -75,6 +75,7 @@ export type Coverage = Requirement & {
   omittedSources: CvClaim['sources'];
 };
 export type Assessment = {
+  summary?: string | null;
   requirements: Coverage[];
   passages: Passage[];
   score: number | null;

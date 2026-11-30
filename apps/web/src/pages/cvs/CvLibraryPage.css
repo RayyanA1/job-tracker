@@ -93,8 +93,63 @@
   .cv-review-columns {
     display: block;
   }
-  .cv-review-columns[data-tab='CV'] section[aria-label='Assessment'],
+  .cv-review-columns[data-tab='CV preview'] section[aria-label='Assessment'],
   .cv-review-columns[data-tab='Assessment'] section[aria-label='Fitted CV'] {
     display: none;
   }
+}
+
+.cv-verdict {
+  background: #edf5ef;
+  border-left: 3px solid #287059;
+  padding: 1rem 1.25rem;
+  border-radius: 6px;
+}
+.cv-verdict h3,
+.cv-review-columns h3,
+.cv-review-columns h4 {
+  margin: 0 0 0.4rem;
+}
+.cv-score {
+  font-size: 1.8rem;
+  color: #174b3a;
+}
+.cv-verdict p,
+.cv-review-columns article p {
+  line-height: 1.55;
+  max-width: 72ch;
+  margin: 0.45rem 0;
+}
+.cv-score-change,
+.cv-coverage {
+  color: #486257;
+}
+.cv-coverage {
+  display: block;
+  text-transform: capitalize;
+  margin-bottom: 0.25rem;
+}
+.cv-review-columns summary,
+.cv-comparison summary {
+  cursor: pointer;
+  padding-block: 0.35rem;
+}
+.cv-review-columns blockquote {
+  margin: 0.5rem 0;
+  border-left: 2px solid #c6d8cc;
+  padding-left: 0.8rem;
+  white-space: pre-line;
+}
+.cv-review-columns article > button,
+.cv-inline-edit {
+  margin-top: 0.6rem;
+}
+.cv-covered,
+.cv-comparison {
+  padding-block: 0.6rem;
+  border-top: 1px solid #dce3ea;
+}
+.cv-inline-edit textarea {
+  display: block;
+  width: 100%;
 }
