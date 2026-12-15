@@ -7,6 +7,7 @@ Copy `cv-profile.template.json` to `.cv-data/local/profile.json`, or open **CV P
 - `name`, `location`, `email`, `phone`, and `links` are text. Leave unused contact fields blank. The app fills contact details into the CV locally.
 - `headlines` lists the accurate titles or specialties Gemini can choose from for a job. Add at least one before generating a CV.
 - `background` holds your factual professional summary. `interests` describes the domains, problems, or technologies you want to work on.
+- `focus` is a standing priority for every generated CV, such as the strengths you want each CV to lead with. Gemini uses it to choose the headline and order the summary, skills and bullets. It is never evidence: every claim must still come from your background or career facts, so add the facts behind it too.
 
 ## Career facts
 

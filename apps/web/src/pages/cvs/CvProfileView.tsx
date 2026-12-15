@@ -59,6 +59,7 @@ function Profile({ profile }: { profile: CvProfile }) {
     links,
     background,
     interests,
+    focus,
     headlines,
     entries,
   } = profile;
@@ -87,6 +88,7 @@ function Profile({ profile }: { profile: CvProfile }) {
     contact.length ||
     background ||
     interests ||
+    focus ||
     headlines.length ||
     entries.length
   )) {
@@ -115,7 +117,7 @@ function Profile({ profile }: { profile: CvProfile }) {
             </ul>
           )}
         </div>
-        {(background || interests || headlines.length > 0) && (
+        {(background || interests || focus || headlines.length > 0) && (
           <div className="cv-profile-overview">
             {background && <p>{background}</p>}
             {headlines.length > 0 && (
@@ -132,6 +134,12 @@ function Profile({ profile }: { profile: CvProfile }) {
               <div>
                 <h3>Interests</h3>
                 <p>{interests}</p>
+              </div>
+            )}
+            {focus && (
+              <div>
+                <h3>CV focus</h3>
+                <p>{focus}</p>
               </div>
             )}
           </div>

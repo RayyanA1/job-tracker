@@ -104,6 +104,25 @@ describe('profile and CV generation', () => {
     expect(request).toHaveBeenCalledTimes(1);
   });
 
+  it('sends the CV focus as a priority that cannot be cited as evidence', async () => {
+    const focus = 'Lead with AI evaluation work.';
+    const request = vi.spyOn(gemini, 'requestGeminiJson').mockResolvedValue({
+      headlineIndex: 0,
+      skillIds: [],
+      summary: [{ text: 'Leads AI evaluation work.', sourceIds: ['focus'] }],
+      bullets: [],
+    });
+    await expect(buildDocument({ ...profile, focus }, job)).rejects.toThrow(
+      'outside your profile',
+    );
+    const input = request.mock.calls[0]![0].input as {
+      focus?: string;
+      facts: { id: string }[];
+    };
+    expect(input.focus).toBe(focus);
+    expect(input.facts.map(({ id }) => id)).not.toContain('focus');
+  });
+
   it.each([
     ['', 'gemini-3.8-flash', { thinkingLevel: 'LOW' }],
     ['gemini-3.1-flash-lite', 'gemini-3.1-flash-lite', undefined],

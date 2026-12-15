@@ -33,6 +33,7 @@ describe('rubric v1', () => {
 import { vi, afterEach } from 'vitest';
 import { assess, extractRequirements } from './cv-assessment.ts';
 import { parseProfileJson } from './cv-profile.entity.ts';
+import { logger } from '../../utils/logger.ts';
 import type { CvDocument, Requirement } from '@tracker/shared';
 const profile = parseProfileJson(
   JSON.stringify({
@@ -78,6 +79,7 @@ function provider(data: unknown) {
   );
 }
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -97,13 +99,28 @@ it.each([
   [items[0], items[1], { ...items[2], omittedSourceIds: ['invented'] }],
 ])('rejects incomplete or unresolvable evidence', async (...rows) => {
   provider({ items: rows });
+  const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
   await expect(assess(reqs, cv, profile)).rejects.toMatchObject({
     code: 'provider-failed',
   });
+  expect(warn).toHaveBeenCalledWith(
+    expect.objectContaining({ stage: 'assessment', response: rows }),
+    'Gemini CV review failed validation',
+  );
 });
 it('rejects an altered posting quote', async () => {
-  provider({ items: [{ quote: 'lead incident response', category: 'core' }] });
+  const response = [{ quote: 'lead incident response', category: 'core' }];
+  provider({ items: response });
+  const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
   await expect(
     extractRequirements('participate in incident response'),
   ).rejects.toMatchObject({ code: 'provider-failed' });
+  expect(warn).toHaveBeenCalledWith(
+    {
+      stage: 'requirements',
+      reason: 'quote not in posting: lead incident response',
+      response,
+    },
+    'Gemini CV review failed validation',
+  );
 });

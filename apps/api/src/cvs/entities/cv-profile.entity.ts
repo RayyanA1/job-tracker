@@ -13,6 +13,7 @@ const profileSchema = z.strictObject({
   headlines: z.array(field.min(1)).default([]),
   background: field.default(''),
   interests: field.default(''),
+  focus: field.default(''),
   entries: z
     .array(
       z.strictObject({

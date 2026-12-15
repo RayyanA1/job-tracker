@@ -9,6 +9,7 @@ import type {
 import { z } from 'zod';
 import { requestGeminiJson } from '../clients/gemini.client.ts';
 import { CvError } from '../cv.errors.ts';
+import { logger } from '../../utils/logger.ts';
 
 export const rubricVersion = 1;
 const weights = { mandatory: 6, core: 3, preferred: 1 };
@@ -24,7 +25,15 @@ export function relevance(rows: Pick<Coverage, 'category' | 'status'>[]) {
       rows.reduce((sum, r) => sum + weights[r.category], 0),
   );
 }
-function invalid(): never {
+function invalid(
+  stage: 'requirements' | 'assessment',
+  reason: string,
+  response: unknown,
+): never {
+  logger.warn(
+    { stage, reason, response },
+    'Gemini CV review failed validation',
+  );
   throw new CvError(
     'provider-failed',
     'The review contained incomplete or invalid evidence. Try again.',
@@ -53,7 +62,10 @@ export async function extractRequirements(
   });
   const seen = new Set<string>();
   return items.map((r, i) => {
-    if (!description.includes(r.quote) || seen.has(r.quote)) invalid();
+    if (!description.includes(r.quote))
+      invalid('requirements', `quote not in posting: ${r.quote}`, items);
+    if (seen.has(r.quote))
+      invalid('requirements', `duplicate quote: ${r.quote}`, items);
     seen.add(r.quote);
     return { ...r, id: 'r' + (i + 1) };
   });
@@ -125,17 +137,24 @@ export async function assess(
         }),
       })
     : { items: [] };
-  if (items.length !== requirements.length) invalid();
+  const reject = (reason: string): never =>
+    invalid('assessment', reason, items);
+  if (items.length !== requirements.length)
+    reject(`expected ${requirements.length} items, received ${items.length}`);
   const rows = requirements.map((r) => {
     const item = items.find((i) => i.id === r.id);
-    if (
-      !item ||
-      (item.status === 'missing') !== (item.passageIds.length === 0) ||
-      item.passageIds.some((id) => !passages.some((p) => p.id === id))
-    )
-      invalid();
+    if (!item) return reject(`no item for requirement ${r.id}`);
+    if ((item.status === 'missing') !== (item.passageIds.length === 0))
+      reject(`status ${item.status} does not match passages for ${r.id}`);
+    const unknownPassage = item.passageIds.find(
+      (id) => !passages.some((p) => p.id === id),
+    );
+    if (unknownPassage !== undefined)
+      reject(`unknown passage ID ${unknownPassage} for ${r.id}`);
     const omittedSources = item.omittedSourceIds.map(
-      (id) => sources.find((s) => s.id === id) ?? invalid(),
+      (id) =>
+        sources.find((s) => s.id === id) ??
+        reject(`unknown omitted source ID ${id} for ${r.id}`),
     );
     return {
       ...r,

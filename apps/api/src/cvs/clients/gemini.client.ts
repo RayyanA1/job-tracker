@@ -34,7 +34,7 @@ export async function requestGeminiJson<T>({
       'Set GEMINI_API_KEY in .env and restart the tracker.',
     );
   const startedAt = performance.now();
-  const signal = AbortSignal.timeout(40_000);
+  const signal = AbortSignal.timeout(90_000);
   let upstreamStatus: number | undefined;
   let succeeded = false;
   try {
