@@ -17,6 +17,7 @@ export type CvProfile = {
   headlines: string[];
   background: string;
   interests: string;
+  focus?: string;
   entries: CvProfileEntry[];
 };
 
