@@ -1,9 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
-import type { Application, ApplicationInput } from '@tracker/shared';
+import {
+  applicationSchema,
+  type Application,
+  type ApplicationInput,
+} from '@tracker/shared';
 type ApplicationRow = { id: string; data: ApplicationInput; updated_at: Date };
 const toApplication = (row: ApplicationRow): Application => ({
-  ...row.data,
+  ...applicationSchema.parse(row.data),
   id: row.id,
   updatedAt: row.updated_at.toISOString(),
 });

@@ -80,3 +80,9 @@ With the Docker app running, execute `node scripts/verify-persistence.mjs`. It c
 4. To keep a PDF you already have, use **Import an existing CV** in the library.
 
 Generation sends the job description and profile facts needed for tailoring to Gemini. Contact fields are filled in locally. The JSON profile and PDFs are private local files and are excluded from Git and Docker builds. In development, PDFs live in `.cv-data/local/pdfs/`. In Compose, the app reads the same JSON profile through a bind mount and stores PDFs in the `cv_pdfs` volume. The existing Postgres volume stores CV versions and application links. Back up the profile, the PDF directory or volume, and Postgres together to preserve the library. The app still uses one local owner, with owner-scoped records ready for authenticated identities later.
+
+## Dashboard and opportunities
+
+Open the dashboard at `/`. Add a role manually or use **Read posting** with the existing Gemini configuration. Opportunities and submitted applications share one record so the job description, attached CV, answers and notes survive status changes. Use **Application status** on the record and save to move between views. The original **Add application** flow still defaults to Applied. Filter Opportunities by Dismissed or Expired to revisit archived listings.
+
+**Career goals** stores your search preferences and private application notes. Before the first save, optional defaults come from `.cv-data/local/career.json` using the fields in `packages/shared/src/career.ts`. Saved preferences live in PostgreSQL. The dashboard orders open roles by priority title substring, rating and latest update. Other preferences are for reference. Search and verification are manual in this release. **My profile** edits the CV source facts separately.

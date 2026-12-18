@@ -1,5 +1,5 @@
 import { CalendarDays } from 'lucide-react';
-import { statuses } from '@tracker/shared';
+import { statuses, opportunityStatuses } from '@tracker/shared';
 import type { ApplicationInput } from '@tracker/shared';
 import { Field } from '../../components/Field/Field';
 import { Rating } from '../../components/Rating/Rating';
@@ -24,11 +24,20 @@ export function ApplicationSidebar({
               })
             }
           >
-            {statuses.map((s) => (
+            {[...opportunityStatuses, ...statuses].map((s) => (
               <option key={s}>{s}</option>
             ))}
           </select>
         </Field>
+        {draft.status === 'Dismissed' && (
+          <Field label="Why did you dismiss this role?">
+            <textarea
+              maxLength={1000}
+              value={draft.dismissalReason}
+              onChange={(e) => patch({ dismissalReason: e.target.value })}
+            />
+          </Field>
+        )}
         <div className="field">
           <span>Your rating</span>
           <Rating

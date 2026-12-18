@@ -1,3 +1,5 @@
+import { createCareerRouter } from './career/http/career.routes.ts';
+import { createCareerRepository } from './career/persistence/career.repository.ts';
 import { createRevisionService } from './cvs/services/cv-revision.service.ts';
 import { createSessionRepository } from './cvs/persistence/cv-session.repository.ts';
 import express from 'express';
@@ -11,6 +13,7 @@ import { createCvPdfStore } from './cvs/persistence/cv-pdf.store.ts';
 import {
   loadProfile,
   saveProfileEntry,
+  replaceProfile,
 } from './cvs/persistence/cv-profile.store.ts';
 import { createCvVersionRepository } from './cvs/persistence/cv-version.repository.ts';
 import { createCvDraftService } from './cvs/services/cv-draft.service.ts';
@@ -40,6 +43,10 @@ export function createApp(pool: Pool) {
     '/api/applications',
     createApplicationsRouter(createApplicationsRepository(pool, owner)),
   );
+  app.use(
+    '/api/career',
+    createCareerRouter(createCareerRepository(pool, owner)),
+  );
   const sessions = createSessionRepository(pool, owner);
   const versions = createCvVersionRepository(pool, owner);
   const loadOwnerProfile = () => loadProfile(pool, owner);
@@ -51,6 +58,8 @@ export function createApp(pool: Pool) {
       ),
       sessions,
       versions,
+      replaceProfile: (previous, profile) =>
+        replaceProfile(pool, owner, previous, profile),
       loadProfile: loadOwnerProfile,
       importPosting: createJobPostingImporter(),
       createDraft: createCvDraftService({

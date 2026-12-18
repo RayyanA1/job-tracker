@@ -1,3 +1,5 @@
+import type { Career } from '@tracker/shared';
+import { api } from './client';
 import { queryOptions } from '@tanstack/react-query';
 import { applicationsApi } from './applications';
 import { cvApi } from './cvs';
@@ -32,4 +34,8 @@ export const attachment = (id: string) =>
 export const profile = queryOptions({
   queryKey: ['cvProfile'],
   queryFn: cvApi.profile,
+});
+export const career = queryOptions({
+  queryKey: ['career'],
+  queryFn: () => api<Career>('/career'),
 });

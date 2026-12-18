@@ -5,11 +5,11 @@ import {
   useNavigate,
   useParams,
   useSearch,
-  useRouterState,
 } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   applicationSchema,
+  isOpportunity,
   type Application,
   type ApplicationInput,
 } from '@tracker/shared';
@@ -24,28 +24,20 @@ import { ApplicationDetailPage } from './pages/application-detail/ApplicationDet
 import { useApplicationFilters } from './pages/applications/useApplicationFilters';
 
 export function App() {
-  const navigate = useNavigate();
   const list = useQuery(queries.applications);
   const { applicationId } = useParams({ strict: false });
   const detail = useQuery({
     ...queries.application(applicationId ?? ''),
     enabled: !!applicationId,
   });
-  const showingCvs = useRouterState({
-    select: (s) => s.location.pathname.startsWith('/cvs'),
-  });
+
   return (
     <AppShell
-      applicationCount={list.data?.length ?? 0}
-      company={detail.data?.company}
-      showingCvs={showingCvs}
-      onBack={() =>
-        void navigate({
-          to: '/applications',
-          search: ({ q, status, sort }) => ({ q, status, sort }),
-        })
+      opportunity={isOpportunity(detail.data?.status ?? '')}
+      applicationCount={
+        list.data?.filter((a) => !isOpportunity(a.status)).length ?? 0
       }
-      onCvLibrary={() => void navigate({ to: '/cvs' })}
+      company={detail.data?.company}
     >
       <Outlet />
     </AppShell>
@@ -88,7 +80,7 @@ export function ApplicationList({ adding = false }: { adding?: boolean }) {
       {list.error && <ErrorMessage error={list.error.message} />}
       <ApplicationsPage
         {...filters}
-        apps={list.data ?? []}
+        apps={list.data?.filter((a) => !isOpportunity(a.status)) ?? []}
         loading={list.isPending}
         onAdd={() => void navigate({ to: '/applications/new', search: true })}
       />
@@ -178,7 +170,14 @@ function Editor({ selected }: { selected: Application }) {
           setEdited((d) => ({ ...(d ?? original), ...p }));
         }}
         onSave={submit}
-        onBack={() => void navigate({ to: '/applications', search: true })}
+        onBack={() =>
+          void navigate({
+            to: isOpportunity(selected.status)
+              ? '/opportunities'
+              : '/applications',
+            search: true,
+          })
+        }
         onCreateCv={() =>
           void navigate({
             to: '/cvs/new',
@@ -216,7 +215,7 @@ export function CvScreen({
                 title: a.role,
                 company: a.company,
                 url: a.jobLink,
-                description: '',
+                description: a.description,
               },
             }
           : null

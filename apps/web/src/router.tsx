@@ -3,12 +3,15 @@ import {
   createRoute,
   createRouter,
   Link,
-  redirect,
 } from '@tanstack/react-router';
-import { statuses } from '@tracker/shared';
+import { statuses, opportunityStatuses } from '@tracker/shared';
+import { Dashboard, Opportunities } from './pages/search/Dashboard';
+import { ImportRole } from './pages/search/ImportRole';
+import { CareerPage } from './pages/search/CareerPage';
 import { App, ApplicationList, ApplicationRecord, CvScreen } from './App';
 
 interface ViewSearch {
+  stage?: (typeof opportunityStatuses)[number] | undefined;
   q?: string | undefined;
   status?: (typeof statuses)[number] | undefined;
   sort?: 'date' | 'rating' | undefined;
@@ -20,6 +23,7 @@ function validateSearch(raw: Record<string, unknown>): ViewSearch {
   const value = (key: string) =>
     typeof raw[key] === 'string' && raw[key] ? raw[key] : undefined;
   return {
+    stage: opportunityStatuses.find((s) => s === raw.stage),
     q: value('q'),
     status: statuses.find((s) => s === raw.status),
     sort: raw.sort === 'date' || raw.sort === 'rating' ? raw.sort : undefined,
@@ -41,9 +45,22 @@ const root = createRootRoute({
 const home = createRoute({
   getParentRoute: () => root,
   path: '/',
-  beforeLoad: () => {
-    throw redirect({ to: '/applications', replace: true, search: true });
-  },
+  component: Dashboard,
+});
+const opportunities = createRoute({
+  getParentRoute: () => root,
+  path: '/opportunities',
+  component: Opportunities,
+});
+const importRole = createRoute({
+  getParentRoute: () => root,
+  path: '/opportunities/new',
+  component: ImportRole,
+});
+const career = createRoute({
+  getParentRoute: () => root,
+  path: '/career',
+  component: CareerPage,
 });
 const list = createRoute({
   getParentRoute: () => root,
@@ -83,6 +100,9 @@ const session = createRoute({
 export const router = createRouter({
   routeTree: root.addChildren([
     home,
+    opportunities,
+    importRole,
+    career,
     list,
     add,
     record,

@@ -1,10 +1,23 @@
 import { z } from 'zod';
+export * from './career.ts';
+export const opportunityStatuses = [
+  'Discovered',
+  'Shortlisted',
+  'Preparing',
+  'Dismissed',
+  'Expired',
+] as const;
+export function isOpportunity(status: string) {
+  return opportunityStatuses.some((value) => value === status);
+}
 export const statuses = [
   'Applied',
   'Interviewing',
   'Offer',
   'Rejected',
   'Withdrawn',
+  'Accepted',
+  'Declined',
 ] as const;
 export const stageStatuses = [
   'Planned',
@@ -21,9 +34,14 @@ export const applicationSchema = z
   .object({
     company: z.string().trim().min(1).max(200),
     role: z.string().trim().min(1).max(200),
-    status: z.enum(statuses).default('Applied'),
+    status: z.enum([...opportunityStatuses, ...statuses]).default('Applied'),
     rating: z.number().int().min(1).max(5).nullable().default(null),
     jobLink: url.default(''),
+    description: z.string().max(30000).default(''),
+    location: z.string().trim().max(500).default(''),
+    compensation: z.string().trim().max(500).default(''),
+    deadline: date.default(''),
+    dismissalReason: z.string().trim().max(1000).default(''),
     dateApplied: date.default(''),
     notes: z.string().max(100000).default(''),
     cvReference: z.string().max(2000).default(''),

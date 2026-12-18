@@ -4,8 +4,10 @@ export const applicationsApi = {
   list: () => api<Application[]>('/applications'),
   get: (id: string) =>
     api<Application>(`/applications/${encodeURIComponent(id)}`),
-  create: (input: Pick<ApplicationInput, 'company' | 'role'>) =>
-    api<Application>('/applications', 'POST', input),
+  create: (
+    input: Pick<ApplicationInput, 'company' | 'role'> &
+      Partial<ApplicationInput>,
+  ) => api<Application>('/applications', 'POST', input),
   update: (id: string, input: ApplicationInput) =>
     api<Application>(`/applications/${id}`, 'PUT', input),
 };

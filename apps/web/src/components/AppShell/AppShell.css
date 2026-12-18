@@ -213,3 +213,40 @@ main {
     display: none;
   }
 }
+.sidebar {
+  overflow: auto;
+}
+.sidebar nav {
+  display: grid;
+  gap: 4px;
+}
+.sidebar .nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+}
+@media (max-width: 1150px) {
+  .sidebar .nav {
+    padding-inline: 7px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 800px) {
+  .sidebar nav {
+    display: flex;
+    overflow: auto;
+    width: 100%;
+    margin-top: 10px;
+  }
+  .sidebar .nav {
+    white-space: nowrap;
+    padding: 9px;
+  }
+  .sidebar .nav:first-of-type {
+    margin-left: 0;
+  }
+  .sidebar .nav svg {
+    display: none;
+  }
+}

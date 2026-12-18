@@ -160,8 +160,12 @@ export function CvLibraryPage({
         </button>
       )}
       <PageHeading
-        title="CV Library"
-        subtitle="Create and keep track of the CV versions you use."
+        title={showProfile ? 'My profile' : 'CV Library'}
+        subtitle={
+          showProfile
+            ? 'Manage the experience and evidence behind your CVs.'
+            : 'Create and keep track of the CV versions you use.'
+        }
       >
         <button
           className="primary"

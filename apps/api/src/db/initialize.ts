@@ -10,6 +10,9 @@ export async function initializeDatabase(pool: Pool) {
   await pool.query(`
     ALTER TABLE applications ADD COLUMN IF NOT EXISTS owner_id text NOT NULL DEFAULT 'local';
     CREATE UNIQUE INDEX IF NOT EXISTS applications_id_owner ON applications (id, owner_id);
+    CREATE TABLE IF NOT EXISTS career_preferences (
+      owner_id text PRIMARY KEY, document jsonb NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS cv_versions (
       id uuid PRIMARY KEY,
       owner_id text NOT NULL,

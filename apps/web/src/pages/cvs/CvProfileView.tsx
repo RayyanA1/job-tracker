@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { ProfileEditor } from './ProfileEditor';
 import { useQuery } from '@tanstack/react-query';
 import type { CvProfile, CvProfileEntry } from '@tracker/shared';
 import * as queries from '../../api/queries';
@@ -95,10 +97,7 @@ function Profile({ profile }: { profile: CvProfile }) {
     return (
       <Card className="cv-stack">
         <h2>Your CV profile is empty</h2>
-        <p>
-          Add your career details to <code>.cv-data/local/profile.json</code>,
-          then reopen this view.
-        </p>
+        <p>Choose Edit profile to add your background, roles and skills.</p>
       </Card>
     );
   }
@@ -298,6 +297,7 @@ function Profile({ profile }: { profile: CvProfile }) {
 }
 
 export function CvProfileView() {
+  const [editing, setEditing] = useState(false);
   const { data: profile, error } = useQuery(queries.profile);
   if (error)
     return (
@@ -306,5 +306,14 @@ export function CvProfileView() {
       </p>
     );
   if (!profile) return <p role="status">Loading CV profile…</p>;
-  return <Profile profile={profile} />;
+  if (editing)
+    return <ProfileEditor initial={profile} close={() => setEditing(false)} />;
+  return (
+    <>
+      <button className="secondary" onClick={() => setEditing(true)}>
+        Edit profile
+      </button>
+      <Profile profile={profile} />
+    </>
+  );
 }

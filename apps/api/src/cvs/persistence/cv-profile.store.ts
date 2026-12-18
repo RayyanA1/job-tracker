@@ -71,3 +71,21 @@ export async function saveProfileEntry(
     client.release();
   }
 }
+
+export async function replaceProfile(
+  pool: Pool,
+  owner: string,
+  previous: CvProfile,
+  profile: CvProfile,
+) {
+  const result = await pool.query(
+    'UPDATE cv_profiles SET document=$2 WHERE owner_id=$1 AND document=$3::jsonb RETURNING owner_id',
+    [owner, profile, previous],
+  );
+  if (!result.rowCount)
+    throw new CvError(
+      'conflict',
+      'Your profile has changed. Reload before editing again.',
+    );
+  return profile;
+}

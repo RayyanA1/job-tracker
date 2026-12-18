@@ -54,6 +54,38 @@ export function OpportunitySection({ draft, patch }: ApplicationEditorProps) {
           Open job listing <ExternalLink size={14} />
         </a>
       )}
+      <div className="grid2">
+        <Field label="Location and remote policy">
+          <input
+            maxLength={500}
+            value={draft.location}
+            onChange={(e) => patch({ location: e.target.value })}
+          />
+        </Field>
+        <Field label="Compensation">
+          <input
+            maxLength={500}
+            value={draft.compensation}
+            onChange={(e) => patch({ compensation: e.target.value })}
+          />
+        </Field>
+        <Field label="Application deadline">
+          <input
+            type="date"
+            value={draft.deadline}
+            onChange={(e) => patch({ deadline: e.target.value })}
+          />
+        </Field>
+      </div>
+      <Field label="Job description">
+        <textarea
+          rows={6}
+          maxLength={30000}
+          placeholder="Saved with the role and used when creating a CV"
+          value={draft.description}
+          onChange={(e) => patch({ description: e.target.value })}
+        />
+      </Field>
       <Field label="CV reference">
         <input
           placeholder="e.g. Rayyan_CV_v3.pdf, version name, or link"

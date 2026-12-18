@@ -1,59 +1,72 @@
 import type { ReactNode } from 'react';
-import { BriefcaseBusiness, FileText, ListChecks } from 'lucide-react';
+import { Link, useRouterState } from '@tanstack/react-router';
+import {
+  BriefcaseBusiness,
+  FileText,
+  ListChecks,
+  LayoutDashboard,
+  Compass,
+  Target,
+  UserRound,
+} from 'lucide-react';
 import './AppShell.css';
+
+const pages = [
+  ['/', 'Dashboard', LayoutDashboard],
+  ['/opportunities', 'Opportunities', Compass],
+  ['/applications', 'Applications', ListChecks],
+  ['/cvs', 'CV Library', FileText],
+  ['/cvs/profile', 'My profile', UserRound],
+  ['/career', 'Career goals', Target],
+] as const;
+
 export function AppShell({
   applicationCount,
   company,
-  onBack,
-  onCvLibrary,
-  showingCvs,
+  opportunity,
   children,
 }: {
   applicationCount: number;
   company: string | undefined;
-  onBack: () => void;
-  onCvLibrary: () => void;
-  showingCvs: boolean;
+  opportunity: boolean;
   children: ReactNode;
 }) {
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const active = opportunity
+    ? pages[1]
+    : (pages.find(([to]) => path === to) ??
+      pages.find(([to]) => path.startsWith(to + '/')));
   return (
     <div className="shell">
       <aside className="sidebar">
-        <a
-          className="brand"
-          href="/"
-          onClick={(e) => {
-            e.preventDefault();
-            onBack();
-          }}
-        >
+        <Link className="brand" to="/">
           <span className="logo">
             <BriefcaseBusiness size={23} />
           </span>
           waymark<span className="brand-dot">.</span>
-        </a>
+        </Link>
         <div className="workspace-label">PERSONAL WORKSPACE</div>
-        <button className={showingCvs ? 'nav' : 'nav active'} onClick={onBack}>
-          <ListChecks size={19} /> Applications <span>{applicationCount}</span>
-        </button>
-        <button
-          className={showingCvs ? 'nav active' : 'nav'}
-          onClick={onCvLibrary}
-        >
-          <FileText size={19} /> CV Library
-        </button>
-        <div className="sidebar-bottom">
-          <div className="avatar">Y</div>
-          <div>
-            Your next chapter<small>One step at a time.</small>
-          </div>
-        </div>
+        <nav aria-label="Workspace">
+          {pages.map(([to, title, Icon]) => (
+            <Link
+              key={to}
+              to={to}
+              activeOptions={{ exact: true }}
+              className={active?.[0] === to ? 'nav active' : 'nav'}
+              activeProps={{ className: '' }}
+            >
+              <Icon size={18} />
+              {title}
+              {to === '/applications' && <span>{applicationCount}</span>}
+            </Link>
+          ))}
+        </nav>
       </aside>
       <main>
         <header className="topbar">
           <span>
-            Workspace <span className="slash">/</span>{' '}
-            {showingCvs ? 'CV Library' : 'Applications'}{' '}
+            Workspace <span className="slash">/</span>
+            {active?.[1]}
             {company && (
               <>
                 <span className="slash">/</span>

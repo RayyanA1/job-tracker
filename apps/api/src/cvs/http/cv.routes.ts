@@ -1,3 +1,5 @@
+import type { CvProfile } from '@tracker/shared';
+import { parseProfileJson } from '../entities/cv-profile.entity.ts';
 import type { createRevisionService } from '../services/cv-revision.service.ts';
 import { feedbackSchema, associationSchema } from './cv.schemas.ts';
 import type { createSessionRepository } from '../persistence/cv-session.repository.ts';
@@ -23,6 +25,10 @@ type Dependencies = {
   revisions: ReturnType<typeof createRevisionService>;
   sessions: ReturnType<typeof createSessionRepository>;
   versions: Pick<CvVersionRepository, 'list'>;
+  replaceProfile: (
+    previous: CvProfile,
+    profile: CvProfile,
+  ) => Promise<CvProfile>;
   loadProfile: () => ReturnType<typeof loadProfile>;
   importPosting: ReturnType<typeof createJobPostingImporter>;
   createDraft: ReturnType<typeof createCvDraftService>;
@@ -35,6 +41,7 @@ export function createCvRouter({
   sessions,
   versions,
   loadProfile,
+  replaceProfile,
   importPosting,
   createDraft,
   library,
@@ -75,6 +82,16 @@ export function createCvRouter({
   });
   router.get('/profile', async (_req, res) => {
     res.json(await loadProfile());
+  });
+  router.put('/profile', async (req, res) => {
+    const previous = req.body?.previous;
+    if (!previous || !req.body?.profile)
+      throw new CvError(
+        'invalid-input',
+        'Provide both versions of your profile.',
+      );
+    const profile = parseProfileJson(JSON.stringify(req.body.profile));
+    res.json(await replaceProfile(previous, profile));
   });
   router.post('/posting', async (req, res) => {
     const { url, html } = validated(postingSchema, req.body);

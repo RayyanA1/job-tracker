@@ -1,5 +1,5 @@
 import type { FormEvent } from 'react';
-import type { Application } from '@tracker/shared';
+import { isOpportunity, type Application } from '@tracker/shared';
 import { Check, ChevronLeft } from 'lucide-react';
 import { PageHeading } from '../../components/PageHeading/PageHeading';
 import type { ApplicationEditorProps } from './types';
@@ -29,10 +29,15 @@ export function ApplicationDetailPage({
   return (
     <form onSubmit={onSave}>
       <button type="button" className="back" onClick={onBack}>
-        <ChevronLeft size={17} /> All applications
+        <ChevronLeft size={17} />{' '}
+        {isOpportunity(selected.status)
+          ? 'All opportunities'
+          : 'All applications'}
       </button>
       <PageHeading
-        eyebrow="APPLICATION DETAILS"
+        eyebrow={
+          isOpportunity(selected.status) ? 'OPPORTUNITY' : 'APPLICATION DETAILS'
+        }
         title={selected.company}
         subtitle={selected.role}
       >

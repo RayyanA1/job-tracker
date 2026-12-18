@@ -59,3 +59,32 @@ describe('application workflow', () => {
     ).toBe(false);
   });
 });
+it('preserves listing context from discovery to application and defaults legacy records', () => {
+  const job = applicationSchema.parse({ company: 'Acme', role: 'Engineer' });
+  expect(job.description).toBe('');
+  const listing = {
+    ...job,
+    description: 'Work directly with customers.',
+    location: 'Remote',
+    compensation: 'Unspecified',
+    deadline: '2027-01-12',
+  };
+  for (const status of [
+    'Discovered',
+    'Shortlisted',
+    'Preparing',
+    'Applied',
+    'Accepted',
+    'Declined',
+    'Dismissed',
+    'Expired',
+  ]) {
+    expect(applicationSchema.parse({ ...listing, status })).toMatchObject({
+      ...listing,
+      status,
+    });
+  }
+  expect(
+    applicationSchema.safeParse({ ...listing, deadline: '2027-02-29' }).success,
+  ).toBe(false);
+});
