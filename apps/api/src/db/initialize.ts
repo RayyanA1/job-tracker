@@ -13,6 +13,12 @@ export async function initializeDatabase(pool: Pool) {
     CREATE TABLE IF NOT EXISTS career_preferences (
       owner_id text PRIMARY KEY, document jsonb NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS discovery_settings (id boolean PRIMARY KEY DEFAULT true CHECK(id), data jsonb NOT NULL);
+    CREATE TABLE IF NOT EXISTS discovery_runs (started timestamptz PRIMARY KEY, data jsonb NOT NULL);
+    CREATE UNIQUE INDEX IF NOT EXISTS one_discovery_run ON discovery_runs ((data->>'state')) WHERE data->>'state'='Running';
+    CREATE TABLE IF NOT EXISTS discovery_companies (careers text PRIMARY KEY, data jsonb NOT NULL);
+    CREATE TABLE IF NOT EXISTS discovery_reviews (fingerprint text PRIMARY KEY, reviewed timestamptz NOT NULL DEFAULT now());
+    CREATE TABLE IF NOT EXISTS discovery_matches (id uuid PRIMARY KEY REFERENCES applications(id) ON DELETE CASCADE, data jsonb NOT NULL);
     CREATE TABLE IF NOT EXISTS cv_versions (
       id uuid PRIMARY KEY,
       owner_id text NOT NULL,

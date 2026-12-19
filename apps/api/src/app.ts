@@ -1,3 +1,6 @@
+import { discoveryRepository } from './discovery/persistence/discovery.repository.ts';
+import { discoveryService } from './discovery/services/discovery.service.ts';
+import { discoveryRouter } from './discovery/http/discovery.routes.ts';
 import { createCareerRouter } from './career/http/career.routes.ts';
 import { createCareerRepository } from './career/persistence/career.repository.ts';
 import { createRevisionService } from './cvs/services/cv-revision.service.ts';
@@ -39,17 +42,25 @@ export function createApp(pool: Pool) {
     '/api/health',
     createHealthRouter(() => pool.query('SELECT 1')),
   );
-  app.use(
-    '/api/applications',
-    createApplicationsRouter(createApplicationsRepository(pool, owner)),
-  );
-  app.use(
-    '/api/career',
-    createCareerRouter(createCareerRepository(pool, owner)),
-  );
+  const applications = createApplicationsRepository(pool, owner);
+  const career = createCareerRepository(pool, owner);
+  app.use('/api/applications', createApplicationsRouter(applications));
+  app.use('/api/career', createCareerRouter(career));
   const sessions = createSessionRepository(pool, owner);
   const versions = createCvVersionRepository(pool, owner);
   const loadOwnerProfile = () => loadProfile(pool, owner);
+  const discovery = discoveryRepository(pool, owner);
+  const service = discoveryService(
+    discovery,
+    career.get,
+    loadOwnerProfile,
+    applications.list,
+  );
+  app.use('/api/discovery', discoveryRouter(discovery, service.start));
+  app.locals.dailySearch = () =>
+    service
+      .start(true)
+      .catch(() => logger.error('Daily discovery check failed'));
   app.use(
     '/api/cvs',
     createCvRouter({
