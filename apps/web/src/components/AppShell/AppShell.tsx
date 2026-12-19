@@ -7,12 +7,14 @@ import {
   LayoutDashboard,
   Compass,
   Target,
+  Radio,
   UserRound,
 } from 'lucide-react';
 import './AppShell.css';
 
 const pages = [
   ['/', 'Dashboard', LayoutDashboard],
+  ['/discover', 'Discover', Radio],
   ['/opportunities', 'Opportunities', Compass],
   ['/applications', 'Applications', ListChecks],
   ['/cvs', 'CV Library', FileText],
@@ -33,7 +35,7 @@ export function AppShell({
 }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const active = opportunity
-    ? pages[1]
+    ? pages[2]
     : (pages.find(([to]) => path === to) ??
       pages.find(([to]) => path.startsWith(to + '/')));
   return (

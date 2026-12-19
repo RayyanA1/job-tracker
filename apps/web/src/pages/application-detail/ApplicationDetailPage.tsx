@@ -1,3 +1,4 @@
+import { RecordMatch } from '../discovery/Discover';
 import type { FormEvent } from 'react';
 import { isOpportunity, type Application } from '@tracker/shared';
 import { Check, ChevronLeft } from 'lucide-react';
@@ -49,6 +50,7 @@ export function ApplicationDetailPage({
       <fieldset disabled={saving} className="editor-fields">
         <div className="detail-layout">
           <div className="detail-main">
+            <RecordMatch id={selected.id} />
             <OpportunitySection draft={draft} patch={patch} />
             <CvAttachment
               key={selected.id}

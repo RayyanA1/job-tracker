@@ -1,3 +1,4 @@
+import { Discover, views } from './pages/discovery/Discover';
 import {
   createRootRoute,
   createRoute,
@@ -11,6 +12,7 @@ import { CareerPage } from './pages/search/CareerPage';
 import { App, ApplicationList, ApplicationRecord, CvScreen } from './App';
 
 interface ViewSearch {
+  view?: (typeof views)[number] | undefined;
   stage?: (typeof opportunityStatuses)[number] | undefined;
   q?: string | undefined;
   status?: (typeof statuses)[number] | undefined;
@@ -23,6 +25,7 @@ function validateSearch(raw: Record<string, unknown>): ViewSearch {
   const value = (key: string) =>
     typeof raw[key] === 'string' && raw[key] ? raw[key] : undefined;
   return {
+    view: views.find((v) => v === raw.view),
     stage: opportunityStatuses.find((s) => s === raw.stage),
     q: value('q'),
     status: statuses.find((s) => s === raw.status),
@@ -46,6 +49,11 @@ const home = createRoute({
   getParentRoute: () => root,
   path: '/',
   component: Dashboard,
+});
+const discover = createRoute({
+  getParentRoute: () => root,
+  path: '/discover',
+  component: Discover,
 });
 const opportunities = createRoute({
   getParentRoute: () => root,
@@ -100,6 +108,7 @@ const session = createRoute({
 export const router = createRouter({
   routeTree: root.addChildren([
     home,
+    discover,
     opportunities,
     importRole,
     career,

@@ -1,3 +1,4 @@
+import { DiscoverySummary } from '../discovery/Discover';
 import { useState } from 'react';
 import { Link, useSearch, useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -113,6 +114,7 @@ export function Dashboard() {
                 </Link>
               ))}
             </section>
+            <DiscoverySummary />
             <div className="hunt-columns">
               <Card>
                 <div className="section-heading">
