@@ -96,6 +96,10 @@ function fetchPage(
 }
 
 export async function fetchJobPosting(source: string): Promise<string> {
+  return (await fetchPublicPage(source)).html;
+}
+
+export async function fetchPublicPage(source: string) {
   const signal = AbortSignal.timeout(10_000);
   let url = new URL(source);
   for (let hop = 0; hop <= 4; hop++) {
@@ -123,7 +127,7 @@ export async function fetchJobPosting(source: string): Promise<string> {
       throw new CvError('invalid-input', 'Use a public job URL.');
     }
     const result = await fetchPage(url, addresses[0]!.address, signal);
-    if (typeof result === 'string') return result;
+    if (typeof result === 'string') return { html: result, url: url.href };
     url = result;
   }
   throw new JobPostingFetchError('redirect-limit');

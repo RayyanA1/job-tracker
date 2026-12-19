@@ -105,3 +105,4 @@ export function progress(a: ApplicationInput) {
     : `${a.stages[index]!.name} · round ${index + 1}${a.totalRounds ? ` of ${a.totalRounds}` : ''}`;
 }
 export type * from './cvs.ts';
+export * from './discovery.ts';
